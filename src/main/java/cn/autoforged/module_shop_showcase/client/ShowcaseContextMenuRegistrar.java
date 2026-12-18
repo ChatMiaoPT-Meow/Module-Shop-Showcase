@@ -14,7 +14,9 @@ import static cn.autoforged.module_shop_showcase.client.Ui.label;
 
 public final class ShowcaseContextMenuRegistrar {
     private static final Predicate<ActionContext> SINGLE = c -> c.adminUnlocked() && c.revealed();
-    private static final Predicate<BatchSelectionContext> BATCH = c -> c.adminUnlocked() && !c.selected().isEmpty();
+    private static final Predicate<BatchSelectionContext> BATCH_VISIBLE = BatchSelectionContext::adminUnlocked;
+    private static final Predicate<BatchSelectionContext> BATCH_ENABLED = c -> c.adminUnlocked()
+            && !c.selected().isEmpty() && c.selected().stream().allMatch(ActionContext::revealed);
 
     public static void register() {
         menu("rename",10,c -> open(new ShowcaseRenameDialog(c)));
@@ -35,8 +37,8 @@ public final class ShowcaseContextMenuRegistrar {
 
     private static void batch(String key,int order,Consumer<List<ActionContext>> action) {
         ItemContextMenuApi.registerBatch(new BatchSpec("module_shop_showcase:"+key,order,() -> label(key),
-                BATCH,c -> c.selected().stream().allMatch(ActionContext::revealed),c -> {
-                    if (BATCH.test(c) && c.selected().stream().allMatch(ActionContext::revealed))
+                BATCH_VISIBLE,BATCH_ENABLED,c -> {
+                    if (BATCH_ENABLED.test(c))
                         action.accept(List.copyOf(c.selected()));
                 }));
     }
