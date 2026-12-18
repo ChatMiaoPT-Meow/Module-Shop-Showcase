@@ -111,25 +111,42 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
             bridge.move(Util.getMillis(),true,false,mx,my,0,0,0);
         }
         if (!bridge.visible()) return;
-        ShopTheme.dialogPanel(c, x, y, w, h);
-        float left = x + 7.0F, width = w - 14.0F;
-        float top = y + 6.0F;
-        photo = null;
-        if (detail.mediaId() != null) {
-            float height = Math.min(86.0F, h * 0.48F);
-            photo = image(c, ClientShopMediaApi.getSkiaThumbnail(detail.mediaId(), 768), left, top, width, height);
-            Text.drawLine(c, tr("zoom"), ShopTheme.regular(), V2.FS_XS, ShopTheme.text3(),
-                    left, top + height - 4.0F, width - 2.0F, Text.Align.RIGHT);
-            top += height + 4.0F;
+        Draw.outerShadow(c, x, y, w, h, 7.0F, 12.0F, 3.0F, ShopTheme.shadow());
+        int panelSaved = c.save();
+        try {
+            c.clipRRect(io.github.humbleui.types.RRect.makeXYWH(x, y, w, h, 7.0F),
+                    io.github.humbleui.skija.ClipMode.INTERSECT, true);
+            Draw.fill(c, x, y, w, h, 7.0F, ShopTheme.sheet() | 0xFF000000);
+            ShopTheme.dialogPanel(c, x, y, w, h);
+            float left = x + 7.0F, width = w - 14.0F;
+            float top = y + 6.0F;
+            photo = null;
+            if (detail.mediaId() != null) {
+                float height = Math.min(86.0F, h * 0.48F);
+                photo = image(c, ClientShopMediaApi.getSkiaThumbnail(detail.mediaId(), 768), left, top, width, height);
+                if (photo.getWidth() >= 36.0F && photo.getHeight() >= 16.0F) {
+                    String zoom = tr("zoom");
+                    float tagW = Math.min(photo.getWidth() - 6.0F, Text.width(zoom, ShopTheme.regular(), V2.FS_XS) + 7.0F);
+                    float bx = photo.getRight() - tagW - 3.0F;
+                    float by = photo.getBottom() - 10.5F;
+                    Draw.fill(c, bx, by, tagW, 8.5F, 2.5F, 0xB80A0C12);
+                    Text.drawLine(c, zoom, ShopTheme.regular(), V2.FS_XS, 0xFFFFFFFF,
+                            bx, by + 4.25F, tagW, Text.Align.CENTER);
+                }
+                top += height + 4.0F;
+            }
+            String vanilla = ItemNames.vanillaDisplay(source.context().stack());
+            Text.drawLine(c, Objects.requireNonNullElse(detail.displayName(), vanilla), ShopTheme.bold(),
+                    V2.FS_T, ShopTheme.text(), left, top + 5.0F, width, Text.Align.LEFT);
+            if (detail.displayName() != null) {
+                text(c, vanilla, left, top + 14.5F, width, V2.FS_XS, ShopTheme.text3());
+            }
+            bodyTop = top + (detail.displayName() != null ? 21.0F : 13.0F);
+            drawBody(c, left, width, Math.max(12.0F, y + h - 6.0F - bodyTop));
+        } finally {
+            c.restoreToCount(panelSaved);
         }
-        String vanilla = ItemNames.vanillaDisplay(source.context().stack());
-        Text.drawLine(c, Objects.requireNonNullElse(detail.displayName(), vanilla), ShopTheme.bold(),
-                V2.FS_T, ShopTheme.text(), left, top + 5.0F, width, Text.Align.LEFT);
-        if (detail.displayName() != null) {
-            text(c, vanilla, left, top + 14.5F, width, V2.FS_XS, ShopTheme.text3());
-        }
-        bodyTop = top + (detail.displayName() != null ? 21.0F : 13.0F);
-        drawBody(c, left, width, Math.max(12.0F, y + h - 6.0F - bodyTop));
+        Draw.stroke(c, x, y, w, h, 7.0F, 0.75F, ShopTheme.border());
     }
 
     private void drawBody(Canvas c, float left, float width, float viewport) {

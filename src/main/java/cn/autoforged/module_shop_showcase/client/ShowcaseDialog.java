@@ -110,29 +110,40 @@ abstract class ShowcaseDialog extends Screen {
         hits.clear();
         SkiaFrame.draw(graphics, c -> {
             Draw.fill(c, 0, 0, width, height, 0, 0x6A080A12);
-            ShopTheme.dialogPanel(c, x - 12, y - 10, w + 24, h + 20);
-            Text.drawLine(c, title.getString(), ShopTheme.bold(), 13, ShopTheme.text(), x, y + 8, w * 0.45F, Text.Align.LEFT);
-            String target = ItemNames.vanillaDisplay(ctx.stack());
-            if (!target.isBlank()) {
-                Text.drawLine(c, target, ShopTheme.regular(), 9.5F, ShopTheme.text3(), x + w * 0.45F, y + 8.5F, w * 0.55F, Text.Align.RIGHT);
+            float px = x - 12, py = y - 10, pw = w + 24, ph = h + 20;
+            Draw.outerShadow(c, px, py, pw, ph, 10.0F, 16.0F, 4.0F, ShopTheme.shadow());
+            int dlgSaved = c.save();
+            try {
+                c.clipRRect(io.github.humbleui.types.RRect.makeXYWH(px, py, pw, ph, 10.0F),
+                        io.github.humbleui.skija.ClipMode.INTERSECT, true);
+                Draw.fill(c, px, py, pw, ph, 10.0F, ShopTheme.sheet() | 0xFF000000);
+                ShopTheme.dialogPanel(c, px, py, pw, ph);
+                Text.drawLine(c, title.getString(), ShopTheme.bold(), 13, ShopTheme.text(), x, y + 8, w * 0.45F, Text.Align.LEFT);
+                String target = ItemNames.vanillaDisplay(ctx.stack());
+                if (!target.isBlank()) {
+                    Text.drawLine(c, target, ShopTheme.regular(), 9.5F, ShopTheme.text3(), x + w * 0.45F, y + 8.5F, w * 0.55F, Text.Align.RIGHT);
+                }
+                if (batch.isEmpty()) {
+                    int split = w / 3;
+                    button(c, x, y + 24, split - 3, (blueprint ? "○ " : "● ") + tr("entry"), !blueprint, () -> scope(false));
+                    button(c, x + split, y + 24, w - split, hasBlueprint ?
+                            (blueprint ? "● " : "○ ") + tr("blueprint", count) : tr("no_bp"),
+                            blueprint, hasBlueprint ? () -> scope(true) : null);
+                } else {
+                    text(c, tr("selected", batch.size()), x, y + 34, w, 10, ShopTheme.text2());
+                }
+                body(c);
+                for (var field : textFields) field.render(c, mx, my, dt);
+                int btnY = y + h - 22;
+                if (!error.isEmpty()) {
+                    text(c, error, x, btnY - 12, w, 9.5F, ShopTheme.red());
+                }
+                button(c, x, btnY, w / 3, tr("cancel"), false, this::onClose);
+                primaryButton(c, x + w / 3 + 6, btnY, w - w / 3 - 6, busy ? tr("uploading") : submitLabel(), this::apply);
+            } finally {
+                c.restoreToCount(dlgSaved);
             }
-            if (batch.isEmpty()) {
-                int split = w / 3;
-                button(c, x, y + 24, split - 3, (blueprint ? "○ " : "● ") + tr("entry"), !blueprint, () -> scope(false));
-                button(c, x + split, y + 24, w - split, hasBlueprint ?
-                        (blueprint ? "● " : "○ ") + tr("blueprint", count) : tr("no_bp"),
-                        blueprint, hasBlueprint ? () -> scope(true) : null);
-            } else {
-                text(c, tr("selected", batch.size()), x, y + 34, w, 10, ShopTheme.text2());
-            }
-            body(c);
-            for (var field : textFields) field.render(c, mx, my, dt);
-            int btnY = y + h - 22;
-            if (!error.isEmpty()) {
-                text(c, error, x, btnY - 12, w, 9.5F, ShopTheme.red());
-            }
-            button(c, x, btnY, w / 3, tr("cancel"), false, this::onClose);
-            primaryButton(c, x + w / 3 + 6, btnY, w - w / 3 - 6, busy ? tr("uploading") : submitLabel(), this::apply);
+            Draw.stroke(c, px, py, pw, ph, 10.0F, 0.85F, ShopTheme.border());
         });
         for (var widget : renderables) widget.render(graphics, mx, my, tick);
     }
