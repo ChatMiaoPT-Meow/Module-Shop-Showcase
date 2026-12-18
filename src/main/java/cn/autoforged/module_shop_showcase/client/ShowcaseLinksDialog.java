@@ -2,33 +2,33 @@ package cn.autoforged.module_shop_showcase.client;
 
 import cn.autoforged.module_shop.api.client.ItemContextMenuApi.ActionContext;
 import cn.autoforged.module_shop.api.client.ShopTheme;
+import cn.autoforged.module_shop.client.ui.widget.SkiaTextField;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.data.ShowcasePatch.Field;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload.Op;
 import io.github.humbleui.skija.Canvas;
 import java.util.*;
 import static cn.autoforged.module_shop_showcase.client.Ui.*;
-import net.minecraft.client.gui.components.EditBox;
 
 final class ShowcaseLinksDialog extends ShowcaseDialog {
-    private record Draft(String label,String url) {}
+    private record Draft(String label, String url) {}
     private final List<Draft> rows = new ArrayList<>();
-    private EditBox name,url;
+    private SkiaTextField name, url;
     private int index;
 
     ShowcaseLinksDialog(ActionContext ctx) {
-        super("links",ctx,List.of());
+        super("links", ctx, List.of());
         load();
     }
 
     private void load() {
         rows.clear();
-        for (var link : current().links()) rows.add(new Draft(link.label(),link.url()));
-        if (rows.isEmpty()) rows.add(new Draft("",""));
+        for (var link : current().links()) rows.add(new Draft(link.label(), link.url()));
+        if (rows.isEmpty()) rows.add(new Draft("", ""));
         index = 0;
     }
 
-    private void store() { rows.set(index,new Draft(name.getValue(),url.getValue())); }
+    private void store() { rows.set(index, new Draft(name.value(), url.value())); }
     private void show(int i) {
         index = i;
         name.setValue(rows.get(i).label());
@@ -38,28 +38,28 @@ final class ShowcaseLinksDialog extends ShowcaseDialog {
 
     @Override void changeScope() { load(); show(0); }
     @Override void fields() {
-        if (name!=null) store();
-        name = input(83,48,rows.get(index).label(),tr("label"));
-        url = input(107,2048,rows.get(index).url(),"https://");
+        if (name != null) store();
+        name = skiaInput(82, 48, rows.get(index).label(), tr("label"));
+        url = skiaInput(108, 2048, rows.get(index).url(), "https://");
     }
     @Override void body(Canvas c) {
-        for (int i=0;i<rows.size();i++) {
+        for (int i = 0; i < rows.size(); i++) {
             int target = i;
-            button(c,x+i*26,y+54,24,""+(i+1),i==index,() -> { store(); show(target); });
+            button(c, x + i * 26, y + 54, 24, "" + (i + 1), i == index, () -> { store(); show(target); });
         }
-        if (rows.size()<6) button(c,x+w-94,y+54,44,tr("add"),false,() -> {
+        if (rows.size() < 6) button(c, x + w - 94, y + 54, 44, tr("add"), false, () -> {
             store();
-            rows.add(new Draft("",""));
-            show(rows.size()-1);
+            rows.add(new Draft("", ""));
+            show(rows.size() - 1);
         });
-        button(c,x+w-46,y+54,46,tr("remove"),false,() -> {
+        button(c, x + w - 46, y + 54, 46, tr("remove"), false, () -> {
             rows.remove(index);
-            if (rows.isEmpty()) rows.add(new Draft("",""));
-            show(Math.min(index,rows.size()-1));
+            if (rows.isEmpty()) rows.add(new Draft("", ""));
+            show(Math.min(index, rows.size() - 1));
         });
-        boolean valid = ShowcaseLink.validateHttpsUrl(url.getValue());
-        text(c,valid ? Ui.host(java.net.URI.create(url.getValue()).getHost(),w) : tr("https"),
-                x,y+144,w,10,valid ? ShopTheme.green() : ShopTheme.red());
+        boolean valid = ShowcaseLink.validateHttpsUrl(url.value());
+        text(c, valid ? Ui.host(java.net.URI.create(url.value()).getHost(), w, 9.5F) : tr("https"),
+                x, y + 142, w, 9.5F, valid ? ShopTheme.green() : ShopTheme.red());
     }
 
     @Override void apply() {

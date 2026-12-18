@@ -2,15 +2,16 @@ package cn.autoforged.module_shop_showcase.client;
 
 import cn.autoforged.module_shop.api.client.ItemContextMenuApi.ActionContext;
 import cn.autoforged.module_shop.api.client.ShopTheme;
+import cn.autoforged.module_shop.client.ui.ItemNames;
 import cn.autoforged.module_shop.client.ui.render.*;
+import cn.autoforged.module_shop.client.ui.widget.Motion;
+import cn.autoforged.module_shop.client.ui.widget.SkiaTextField;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload.*;
 import io.github.humbleui.skija.Canvas;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.*;
@@ -23,37 +24,47 @@ abstract class ShowcaseDialog extends Screen {
     final long session = ShowcaseClientState.session;
     final boolean hasBlueprint;
     boolean blueprint, busy;
-    int x,y,w;
+    int x, y, w, h;
     private String count = "…";
     String error = "";
     private final List<Hit> hits = new ArrayList<>();
-    private record Hit(int x,int y,int w,Runnable action) {}
+    private final List<SkiaTextField> textFields = new ArrayList<>();
+    private final Motion.Clock clock = new Motion.Clock();
+    private record Hit(int x, int y, int w, Runnable action) {}
 
-    ShowcaseDialog(String key,ActionContext ctx,List<ActionContext> items) {
+    ShowcaseDialog(String key, ActionContext ctx, List<ActionContext> items) {
         super(label(key));
         this.ctx = ctx;
         batch = items.stream().map(i -> i.key().encode()).distinct().toList();
-        hasBlueprint = batch.isEmpty() && ctx.blueprintKey()!=null && ctx.blueprintKey().isValid();
+        hasBlueprint = batch.isEmpty() && ctx.blueprintKey() != null && ctx.blueprintKey().isValid();
     }
 
+    int dialogHeight() { return 204; }
+
     @Override protected void init() {
-        w = Math.min(388,width-32);
-        x = (width-w)/2;
-        y = (height-204)/2;
+        textFields.clear();
+        w = Math.min(340, width - 36);
+        h = dialogHeight();
+        x = (width - w) / 2;
+        y = (height - h) / 2;
         if (hasBlueprint) ShowcaseClientState.query(ctx.blueprintKey(), n -> count = Integer.toString(n));
         fields();
     }
 
     ResolvedShowcase current() {
-        return ShowcaseClientState.lookup(blueprint ? null : ctx.key(),ctx.blueprintKey());
+        return ShowcaseClientState.lookup(blueprint ? null : ctx.key(), ctx.blueprintKey());
     }
 
-    EditBox input(int top,int limit,String value,String hint) {
-        var box = addRenderableWidget(new EditBox(font,x,y+top,w,19,Component.literal(hint)));
-        box.setMaxLength(limit);
-        box.setHint(Component.literal(hint));
-        box.setValue(Objects.requireNonNullElse(value,""));
-        return box;
+    SkiaTextField skiaInput(int top, int limit, String value, String hint) {
+        var field = new SkiaTextField(this, font, limit)
+                .placeholder(hint)
+                .clearable(true)
+                .fontSize(10.0F);
+        field.bounds(x, y + top, w, 20.0F).visible(true);
+        field.setValue(Objects.requireNonNullElse(value, ""));
+        addWidget(field.editBox());
+        textFields.add(field);
+        return field;
     }
 
     void fields() {}
@@ -62,11 +73,24 @@ abstract class ShowcaseDialog extends Screen {
     abstract void apply();
     String submitLabel() { return tr("save"); }
 
-    void button(Canvas c,int left,int top,int width,String title,boolean active,Runnable action) {
-        Draw.fill(c,left,top,width,20,10,active ? ShopTheme.accentTint() : ShopTheme.content());
-        Text.drawLine(c,title,ShopTheme.regular(),10,active ? ShopTheme.accent() : ShopTheme.text2(),
-                left,top+10,width,Text.Align.CENTER);
-        if (action!=null) hits.add(new Hit(left,top,width,action));
+    void button(Canvas c, int left, int top, int width, String title, boolean active, Runnable action) {
+        if (active) {
+            Draw.fill(c, left, top, width, 20, 6, ShopTheme.accentTint());
+            Draw.stroke(c, left, top, width, 20, 6, 0.8F, Draw.alpha(ShopTheme.accent(), 0.55F));
+        } else {
+            Draw.fill(c, left, top, width, 20, 6, ShopTheme.grayButton());
+            Draw.stroke(c, left, top, width, 20, 6, 0.6F, ShopTheme.border());
+        }
+        Text.drawLine(c, title, ShopTheme.regular(), 10,
+                action == null && !active ? ShopTheme.text3() : active ? ShopTheme.accent() : ShopTheme.text(),
+                left, top + 10, width, Text.Align.CENTER);
+        if (action != null) hits.add(new Hit(left, top, width, action));
+    }
+
+    void primaryButton(Canvas c, int left, int top, int width, String title, Runnable action) {
+        ShopTheme.accentFill(c, left, top, width, 20, 6);
+        Text.drawLine(c, title, ShopTheme.bold(), 10, 0xFFFFFFFF, left, top + 10, width, Text.Align.CENTER);
+        if (action != null) hits.add(new Hit(left, top, width, action));
     }
 
     private void scope(boolean bp) {
@@ -76,37 +100,60 @@ abstract class ShowcaseDialog extends Screen {
         error = "";
     }
 
-    @Override public void render(GuiGraphics graphics,int mx,int my,float tick) {
-        renderTransparentBackground(graphics);
+    @Override public void render(GuiGraphics graphics, int mx, int my, float tick) {
+        if (ctx.parentScreen() != null) {
+            ctx.parentScreen().render(graphics, -10000, -10000, tick);
+        } else {
+            renderTransparentBackground(graphics);
+        }
+        float dt = clock.tick();
         hits.clear();
-        SkiaFrame.draw(graphics,c -> {
-            ShopTheme.dialogPanel(c,x-10,y-8,w+20,220);
-            text(c,title.getString(),x,y+10,w,14,ShopTheme.text());
+        SkiaFrame.draw(graphics, c -> {
+            Draw.fill(c, 0, 0, width, height, 0, 0x6A080A12);
+            ShopTheme.dialogPanel(c, x - 12, y - 10, w + 24, h + 20);
+            Text.drawLine(c, title.getString(), ShopTheme.bold(), 13, ShopTheme.text(), x, y + 8, w * 0.45F, Text.Align.LEFT);
+            String target = ItemNames.vanillaDisplay(ctx.stack());
+            if (!target.isBlank()) {
+                Text.drawLine(c, target, ShopTheme.regular(), 9.5F, ShopTheme.text3(), x + w * 0.45F, y + 8.5F, w * 0.55F, Text.Align.RIGHT);
+            }
             if (batch.isEmpty()) {
-                int split = w/3;
-                button(c,x,y+26,split-3,(blueprint?"○ ":"● ")+tr("entry"),!blueprint,() -> scope(false));
-                button(c,x+split,y+26,w-split,hasBlueprint ?
-                        (blueprint?"● ":"○ ")+tr("blueprint",count) : tr("no_bp"),
-                        blueprint,hasBlueprint ? () -> scope(true) : null);
-            } else text(c,tr("selected",batch.size()),x,y+36,w,11,ShopTheme.text2());
+                int split = w / 3;
+                button(c, x, y + 24, split - 3, (blueprint ? "○ " : "● ") + tr("entry"), !blueprint, () -> scope(false));
+                button(c, x + split, y + 24, w - split, hasBlueprint ?
+                        (blueprint ? "● " : "○ ") + tr("blueprint", count) : tr("no_bp"),
+                        blueprint, hasBlueprint ? () -> scope(true) : null);
+            } else {
+                text(c, tr("selected", batch.size()), x, y + 34, w, 10, ShopTheme.text2());
+            }
             body(c);
-            text(c,error,x,y+171,w,10,ShopTheme.red());
-            button(c,x,y+184,w/3,tr("cancel"),false,this::onClose);
-            button(c,x+w/3+4,y+184,w-w/3-4,busy ? tr("uploading") : submitLabel(),true,this::apply);
+            for (var field : textFields) field.render(c, mx, my, dt);
+            int btnY = y + h - 22;
+            if (!error.isEmpty()) {
+                text(c, error, x, btnY - 12, w, 9.5F, ShopTheme.red());
+            }
+            button(c, x, btnY, w / 3, tr("cancel"), false, this::onClose);
+            primaryButton(c, x + w / 3 + 6, btnY, w - w / 3 - 6, busy ? tr("uploading") : submitLabel(), this::apply);
         });
-        for (var widget : renderables) widget.render(graphics,mx,my,tick);
+        for (var widget : renderables) widget.render(graphics, mx, my, tick);
     }
 
-    @Override public boolean mouseClicked(double mx,double my,int button) {
+    @Override public boolean mouseClicked(double mx, double my, int button) {
         if (busy) return true;
-        if (button==0) for (var hit : hits) {
-            if (mx>=hit.x && mx<hit.x+hit.w && my>=hit.y && my<hit.y+20) {
+        for (var field : textFields) {
+            if (field.mouseClicked(mx, my, button)) {
+                for (var other : textFields) if (other != field) other.blur();
+                return true;
+            }
+        }
+        if (button == 0) for (var hit : hits) {
+            if (mx >= hit.x && mx < hit.x + hit.w && my >= hit.y && my < hit.y + 20) {
+                for (var field : textFields) field.blur();
                 try { hit.action.run(); }
                 catch (IllegalArgumentException ex) { error = tr("invalid"); }
                 return true;
             }
         }
-        return super.mouseClicked(mx,my,button);
+        return super.mouseClicked(mx, my, button);
     }
 
     void send(Op op,Object field) {
