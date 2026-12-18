@@ -77,14 +77,19 @@ public final class ShowcaseClientState implements ItemPresentationProvider {
                 bp == null ? null : blueprints.get(bp.encode()));
     }
 
+    static ResolvedShowcase lookup(EntryKey entry, net.minecraft.world.item.ItemStack stack, BlueprintKey bp) {
+        return lookup(entry, ShowcaseSavedData.sharedKey(stack, bp));
+    }
+
     @Override public String id() { return ShowcaseNetwork.ID; }
     @Override public int priority() { return 100; }
     @Override public PresentationPatch resolve(DisplayContext ctx) {
         if (!ctx.revealed()) return PresentationPatch.EMPTY;
-        var result = lookup(ctx.key(), ctx.blueprintKey());
+        var shared = ShowcaseSavedData.sharedKey(ctx.stack(), ctx.blueprintKey());
+        var result = lookup(ctx.key(), shared);
         if (!result.hasRichDetail() && result.displayName() == null) return PresentationPatch.EMPTY;
         String detail = result.hasRichDetail() ? id() + ":" +
-                (ctx.key() != null ? ctx.key().encode() : ctx.blueprintKey().encode()) : null;
+                (ctx.key() != null ? ctx.key().encode() : shared.encode()) : null;
         return PresentationPatch.of(result.displayName(), result.mediaId(), detail, revision);
     }
 }

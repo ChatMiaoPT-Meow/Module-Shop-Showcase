@@ -93,8 +93,9 @@ public final class ShowcaseNetwork {
             throw new IllegalArgumentException("Unknown shop scope");
         if (scope.isPresent()) {
             var row = ModuleShopApi.catalog().find(scope.get(), key.entryId()).orElseThrow();
-            if (blueprint != null && !BlueprintFingerprintRegistry.extract(row.stack())
-                    .map(BlueprintKey::encode).filter(blueprint::equals).isPresent()) throw new IllegalArgumentException();
+            var effective = sharedKey(row.stack(), BlueprintFingerprintRegistry.extract(row.stack()).orElse(null));
+            if (blueprint != null && (effective == null || !blueprint.equals(effective.encode())))
+                throw new IllegalArgumentException();
         }
     }
 

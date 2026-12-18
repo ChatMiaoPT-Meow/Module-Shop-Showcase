@@ -19,7 +19,7 @@ final class ShowcaseResetDialog extends ShowcaseDialog {
             text(c,tr("batch_hint"),x,y+90,w,11,ShopTheme.text2());
             return;
         }
-        var result = ShowcaseClientState.lookup(blueprint ? ctx.key() : null,blueprint ? null : ctx.blueprintKey());
+        var result = ShowcaseClientState.lookup(blueprint ? ctx.key() : null, blueprint ? null : sharedKey);
         text(c,tr(result.hasBlueprintOverride() ? "inherits" : result.hasEntryOverride() ? "keeps" : "vanilla"),
                 x,y+65,w,11,ShopTheme.accent());
         text(c,Objects.requireNonNullElse(result.displayName(),ItemNames.vanillaDisplay(ctx.stack())),

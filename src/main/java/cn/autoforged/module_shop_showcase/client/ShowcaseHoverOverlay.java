@@ -104,7 +104,7 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
         }
         if (source == null && slot != null && slot.context().revealed()) {
             var ctx = slot.context();
-            var result = ShowcaseClientState.lookup(ctx.key(),ctx.blueprintKey());
+            var result = ShowcaseClientState.lookup(ctx.key(), ctx.stack(), ctx.blueprintKey());
             if (!result.hasRichDetail()) return;
             detail = result;
             source = slot;

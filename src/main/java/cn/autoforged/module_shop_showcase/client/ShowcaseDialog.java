@@ -22,6 +22,8 @@ abstract class ShowcaseDialog extends Screen {
     final ActionContext ctx;
     final List<String> batch;
     final long session = ShowcaseClientState.session;
+    final cn.autoforged.module_shop.api.identity.BlueprintKey sharedKey;
+    final boolean isVariant;
     final boolean hasBlueprint;
     boolean blueprint, busy;
     int x, y, w, h;
@@ -36,7 +38,9 @@ abstract class ShowcaseDialog extends Screen {
         super(label(key));
         this.ctx = ctx;
         batch = items.stream().map(i -> i.key().encode()).distinct().toList();
-        hasBlueprint = batch.isEmpty() && ctx.blueprintKey() != null && ctx.blueprintKey().isValid();
+        isVariant = ctx.blueprintKey() != null && ctx.blueprintKey().isValid();
+        sharedKey = ShowcaseSavedData.sharedKey(ctx.stack(), ctx.blueprintKey());
+        hasBlueprint = batch.isEmpty() && sharedKey != null && sharedKey.isValid();
     }
 
     int dialogHeight() { return 204; }
@@ -47,12 +51,12 @@ abstract class ShowcaseDialog extends Screen {
         h = dialogHeight();
         x = (width - w) / 2;
         y = (height - h) / 2;
-        if (hasBlueprint) ShowcaseClientState.query(ctx.blueprintKey(), n -> count = Integer.toString(n));
+        if (hasBlueprint) ShowcaseClientState.query(sharedKey, n -> count = Integer.toString(n));
         fields();
     }
 
     ResolvedShowcase current() {
-        return ShowcaseClientState.lookup(blueprint ? null : ctx.key(), ctx.blueprintKey());
+        return ShowcaseClientState.lookup(blueprint ? null : ctx.key(), sharedKey);
     }
 
     SkiaTextField skiaInput(int top, int limit, String value, String hint) {
@@ -125,9 +129,10 @@ abstract class ShowcaseDialog extends Screen {
                 }
                 if (batch.isEmpty()) {
                     int split = w / 3;
+                    String sharedLabel = tr(isVariant ? "blueprint" : "same_item", count);
                     button(c, x, y + 24, split - 3, (blueprint ? "○ " : "● ") + tr("entry"), !blueprint, () -> scope(false));
                     button(c, x + split, y + 24, w - split, hasBlueprint ?
-                            (blueprint ? "● " : "○ ") + tr("blueprint", count) : tr("no_bp"),
+                            (blueprint ? "● " : "○ ") + sharedLabel : tr("no_bp"),
                             blueprint, hasBlueprint ? () -> scope(true) : null);
                 } else {
                     text(c, tr("selected", batch.size()), x, y + 34, w, 10, ShopTheme.text2());
@@ -170,8 +175,8 @@ abstract class ShowcaseDialog extends Screen {
     void send(Op op,Object field) {
         if (session != ShowcaseClientState.session || minecraft.screen != this) return;
         var message = new ShowcaseMutationPayload(blueprint ? Scope.BLUEPRINT : Scope.ENTRY,
-                ctx.key().encode(),blueprint ? ctx.blueprintKey().encode() : null,op,
-                ShowcaseSavedData.JSON.toJson(field),batch);
+                ctx.key().encode(), blueprint && sharedKey != null ? sharedKey.encode() : null, op,
+                ShowcaseSavedData.JSON.toJson(field), batch);
         String encoded = ShowcaseSavedData.JSON.toJson(message);
         if (batch.size()>512 || encoded.length()>30000 ||
                 encoded.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>31000) {

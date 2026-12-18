@@ -6,8 +6,10 @@ import cn.autoforged.module_shop.api.identity.*;
 import com.google.gson.*;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.fml.loading.FMLPaths;
 
@@ -109,12 +111,27 @@ public final class ShowcaseSavedData extends SavedData {
         return data;
     }
 
+    public static final String BASE_ITEM_PROVIDER = "item";
+
+    /**
+     * 跨商店复用键：带变体/蓝图身份的物品使用其 BlueprintKey（不串染同底板其他型号）；
+     * 无变体身份的普通物品使用 {@code item:<registry_id>}（且仅匹配同样无变体身份的纯物品）。
+     */
+    public static BlueprintKey sharedKey(ItemStack stack, BlueprintKey extracted) {
+        if (extracted != null && extracted.isValid()) return extracted;
+        if (stack == null || stack.isEmpty()) return null;
+        var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return id == null ? null : new BlueprintKey(BASE_ITEM_PROVIDER, id.toString());
+    }
+
     public static int countBlueprintMatches(MinecraftServer server, BlueprintKey key) {
         if (!server.isSameThread() || !key.isValid()) throw new IllegalArgumentException();
         int count = 0;
         for (var scope : List.of(ShopScope.MALL, ShopScope.DAILY_SHOP, ShopScope.DAILY_BUYBACK))
-            for (var row : ModuleShopApi.catalog().entries(scope))
-                if (BlueprintFingerprintRegistry.extract(row.stack()).filter(key::equals).isPresent()) count++;
+            for (var row : ModuleShopApi.catalog().entries(scope)) {
+                var effective = sharedKey(row.stack(), BlueprintFingerprintRegistry.extract(row.stack()).orElse(null));
+                if (key.equals(effective)) count++;
+            }
         return count;
     }
 }
