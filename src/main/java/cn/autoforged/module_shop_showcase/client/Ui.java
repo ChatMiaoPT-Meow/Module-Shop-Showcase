@@ -1,0 +1,49 @@
+package cn.autoforged.module_shop_showcase.client;
+
+import cn.autoforged.module_shop.api.client.ShopTheme;
+import cn.autoforged.module_shop.client.ui.render.Text;
+import io.github.humbleui.skija.Canvas;
+import io.github.humbleui.skija.Image;
+import io.github.humbleui.types.Rect;
+import net.minecraft.network.chat.Component;
+
+final class Ui {
+    static Component label(String key, Object... args) {
+        return Component.translatable("module_shop_showcase." + key, args);
+    }
+    static String tr(String key, Object... args) { return label(key, args).getString(); }
+
+    static void text(Canvas c, String s, float x, float y, float width, float size, int color) {
+        Text.drawLine(c, s, ShopTheme.regular(), size, color, x, y, width, Text.Align.LEFT);
+    }
+
+    // Preserve the real host suffix on narrow panels, including long subdomains.
+    static String host(String host, float width) {
+        return host(host, width, 10.0F);
+    }
+
+    static String host(String host, float width, float fontSize) {
+        if (Text.width(host, ShopTheme.regular(), fontSize) <= width) return host;
+        int start = 0;
+        while (start < host.length() && Text.width("…" + host.substring(start), ShopTheme.regular(), fontSize) > width)
+            start++;
+        return "…" + host.substring(start);
+    }
+
+    static Rect image(Canvas c, Image image, float x, float y, float w, float h) {
+        if (image == null) return Rect.makeXYWH(x, y, 0, 0);
+        float scale = Math.min(w / image.getWidth(), h / image.getHeight());
+        float dw = scale * image.getWidth(), dh = scale * image.getHeight();
+        Rect dst = Rect.makeXYWH(x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+        int saved = c.save();
+        try {
+            c.clipRRect(io.github.humbleui.types.RRect.makeXYWH(dst.getLeft(), dst.getTop(), dw, dh, 3.0F),
+                    io.github.humbleui.skija.ClipMode.INTERSECT, true);
+            c.drawImageRect(image, Rect.makeXYWH(0, 0, image.getWidth(), image.getHeight()),
+                    dst, io.github.humbleui.skija.SamplingMode.LINEAR, null, false);
+        } finally {
+            c.restoreToCount(saved);
+        }
+        return dst;
+    }
+}

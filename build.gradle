@@ -1,0 +1,73 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.144'
+}
+
+version = mod_version
+group = 'cn.autoforged.module_shop_showcase'
+base { archivesName = 'module_shop_showcase' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+    }
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+    }
+}
+
+def shopVersion = project.module_shop_version.toString()
+def pick = { String key, String fallback -> (project.findProperty(key) ?: fallback).toString() }
+def shopRootProp = project.findProperty('module_shop_root')
+def shopLibs = shopRootProp ? new File(file(shopRootProp.toString()), 'build/libs') : file('libs')
+def shopApiJar = pick('module_shop_api_jar', new File(shopLibs, "module_shop-${shopVersion}-api.jar").path)
+def shopJar = pick('module_shop_jar', new File(shopLibs, "Module-Shop-${shopVersion}-for-NeoForge-${minecraft_version}.jar").path)
+
+tasks.named('compileJava').configure {
+    def apiJar = shopApiJar
+    doFirst {
+        if (!new File(apiJar).isFile()) {
+            throw new GradleException("找不到模块商店公共 API jar：${apiJar}\n" +
+                    "请先在主仓执行 ./gradlew apiJar，或通过 -Pmodule_shop_root=<主仓目录> 指定。")
+        }
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+apply from: 'gradle/atomlib.gradle'
+
+dependencies {
+    compileOnly files(shopApiJar)
+    testImplementation files(shopApiJar)
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+    testCompileOnly files(sourceSets.main.compileClasspath)
+    if (new File(shopJar).isFile()) {
+        localRuntime files(shopJar)
+    }
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    classpath += sourceSets.main.runtimeClasspath
+    testLogging { events 'passed', 'failed', 'skipped' }
+}
+
+tasks.named('jar', Jar).configure {
+    archiveFileName = "Module-Shop-Showcase-${mod_version}-for-NeoForge-${minecraft_version}.jar"
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(ProcessResources).configureEach { filteringCharset = 'UTF-8' }
