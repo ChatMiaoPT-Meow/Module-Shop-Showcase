@@ -1,42 +1,41 @@
 modLoader="javafml"
-loaderVersion="[1,)"
+loaderVersion="[47,)"
 license="MIT"
 
 [[mods]]
 modId="module_shop_showcase"
-version="1.0.0"
+version="${mod_version}"
 displayName="Module-Shop: Showcase (商品橱窗)"
 authors="ChatMiaoPT-Meow"
 description='''
-模块商店（Module Shop）功能附属：商品橱窗。
+模块商店（Module Shop）功能附属：商品橱窗（Forge 1.20.1）。
 不在主界面新增任何可见页签，全商店所有模块无缝接入：支持管理员右键商品直接重命名、本地弹窗上传展示图（SHA-256 单源文件去重、免材质包）、编辑富文本介绍与 HTTPS 视频外链，玩家悬停商品自动弹出移入保活图文详情窗与高清灯箱。
 '''
 
 [[dependencies.module_shop_showcase]]
-    modId="neoforge"
-    type="required"
-    versionRange="[21.1,21.2)"
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.module_shop_showcase]]
     modId="minecraft"
-    type="required"
-    versionRange="[1.21.1]"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.module_shop_showcase]]
     modId="module_shop"
-    type="required"
+    mandatory=true
     versionRange="[1.9.0,)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.module_shop_showcase]]
     modId="atomlib"
-    type="optional"
-    versionRange="[0.1.0-beta,)"
+    mandatory=false
+    versionRange="${atomlib_version_range}"
     ordering="AFTER"
     side="CLIENT"
-    reason="用于渲染高清圆角悬浮详情窗、预览确认卡与编辑弹窗（无 AtomLib 时自动降级）。"

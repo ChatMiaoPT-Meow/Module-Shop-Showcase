@@ -2,54 +2,120 @@ package cn.autoforged.module_shop_showcase.network;
 
 import cn.autoforged.module_shop.api.ModuleShopApi;
 import cn.autoforged.module_shop.api.identity.*;
-import cn.autoforged.module_shop_showcase.client.ShowcaseClientState;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.data.ShowcasePatch.Field;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload.*;
 import com.google.gson.reflect.TypeToken;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static cn.autoforged.module_shop_showcase.data.ShowcaseSavedData.*;
 
 public final class ShowcaseNetwork {
     public static final String ID = "module_shop_showcase";
+    private static final String PROTOCOL = "1";
+    private static final AtomicBoolean REGISTERED = new AtomicBoolean();
 
-    static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> type(String name) {
-        return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ID, name));
+    // 延迟初始化 SimpleChannel：让单元测试调用 send() 时不触发 Forge NetworkRegistry 静态初始化。
+    private static final class ChannelHolder {
+        static final SimpleChannel INSTANCE = NetworkRegistry.ChannelBuilder
+                .named(new ResourceLocation(ID, "main"))
+                .networkProtocolVersion(() -> PROTOCOL)
+                .clientAcceptedVersions(PROTOCOL::equals)
+                .serverAcceptedVersions(PROTOCOL::equals)
+                .simpleChannel();
     }
 
-    private static <T> StreamCodec<FriendlyByteBuf,T> codec(Class<T> type, int limit) {
-        return StreamCodec.of((buf, value) -> buf.writeUtf(JSON.toJson(value), limit),
-                buf -> Objects.requireNonNull(JSON.fromJson(buf.readUtf(limit), type)));
+    private ShowcaseNetwork() {}
+
+    private static <T> void encodeJson(T value, FriendlyByteBuf buf, int limit) {
+        buf.writeUtf(JSON.toJson(value), limit);
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        var r = event.registrar("1");
-        r.playToClient(ShowcaseSyncPayload.TYPE, codec(ShowcaseSyncPayload.class, 300000),
-                (p,c) -> ShowcaseClientState.sync(p));
-        r.playToClient(ShowcaseCountResultPayload.TYPE, codec(ShowcaseCountResultPayload.class, 256),
-                (p,c) -> ShowcaseClientState.counted(p));
-        r.playToServer(ShowcaseMutationPayload.TYPE, codec(ShowcaseMutationPayload.class, 30000),
-                (p,c) -> mutate((ServerPlayer)c.player(), p));
-        r.playToServer(ShowcaseCountQueryPayload.TYPE, codec(ShowcaseCountQueryPayload.class, 8192), (p,c) -> {
-            var player = (ServerPlayer)c.player();
-            if (!ModuleShopApi.adminAuth().requireUnlockedAdmin(player)) return;
-            try {
-                var key = BlueprintKey.parse(checkKey(p.blueprintKey(), true)).orElseThrow();
-                PacketDistributor.sendToPlayer(player, new ShowcaseCountResultPayload(p.request(),
-                        countBlueprintMatches(player.server, key)));
-            } catch (RuntimeException invalid) { reject(player); }
-        });
+    private static <T> T decodeJson(FriendlyByteBuf buf, Class<T> type, int limit) {
+        return Objects.requireNonNull(JSON.fromJson(buf.readUtf(limit), type));
+    }
+
+    public static void register() {
+        if (!REGISTERED.compareAndSet(false, true)) return;
+        SimpleChannel channel = ChannelHolder.INSTANCE;
+        int id = 0;
+        channel.messageBuilder(ShowcaseSyncPayload.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((msg, buf) -> encodeJson(msg, buf, 300000))
+                .decoder(buf -> decodeJson(buf, ShowcaseSyncPayload.class, 300000))
+                .consumerMainThread(ShowcaseNetwork::handleSync)
+                .add();
+        channel.messageBuilder(ShowcaseCountResultPayload.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((msg, buf) -> encodeJson(msg, buf, 256))
+                .decoder(buf -> decodeJson(buf, ShowcaseCountResultPayload.class, 256))
+                .consumerMainThread(ShowcaseNetwork::handleCountResult)
+                .add();
+        channel.messageBuilder(ShowcaseMutationPayload.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((msg, buf) -> encodeJson(msg, buf, 30000))
+                .decoder(buf -> decodeJson(buf, ShowcaseMutationPayload.class, 30000))
+                .consumerMainThread(ShowcaseNetwork::handleMutation)
+                .add();
+        channel.messageBuilder(ShowcaseCountQueryPayload.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((msg, buf) -> encodeJson(msg, buf, 8192))
+                .decoder(buf -> decodeJson(buf, ShowcaseCountQueryPayload.class, 8192))
+                .consumerMainThread(ShowcaseNetwork::handleCountQuery)
+                .add();
+    }
+
+    private static void handleSync(ShowcaseSyncPayload payload, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().setPacketHandled(true);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                cn.autoforged.module_shop_showcase.client.ShowcaseClientState.sync(payload));
+    }
+
+    private static void handleCountResult(ShowcaseCountResultPayload payload, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().setPacketHandled(true);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                cn.autoforged.module_shop_showcase.client.ShowcaseClientState.counted(payload));
+    }
+
+    private static void handleMutation(ShowcaseMutationPayload payload, Supplier<NetworkEvent.Context> ctx) {
+        ServerPlayer player = ctx.get().getSender();
+        ctx.get().setPacketHandled(true);
+        if (player != null) mutate(player, payload);
+    }
+
+    private static void handleCountQuery(ShowcaseCountQueryPayload payload, Supplier<NetworkEvent.Context> ctx) {
+        ServerPlayer player = ctx.get().getSender();
+        ctx.get().setPacketHandled(true);
+        if (player == null) return;
+        if (!ModuleShopApi.adminAuth().requireUnlockedAdmin(player)) return;
+        try {
+            var key = BlueprintKey.parse(checkKey(payload.blueprintKey(), true)).orElseThrow();
+            sendToPlayer(player, new ShowcaseCountResultPayload(payload.request(),
+                    countBlueprintMatches(player.server, key)));
+        } catch (RuntimeException invalid) { reject(player); }
+    }
+
+    public static void sendToPlayer(ServerPlayer player, Object payload) {
+        ChannelHolder.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), payload);
+    }
+
+    public static void sendToAllPlayers(Object payload) {
+        ChannelHolder.INSTANCE.send(PacketDistributor.ALL.noArg(), payload);
+    }
+
+    public static void sendToServer(Object payload) {
+        ChannelHolder.INSTANCE.sendToServer(payload);
     }
 
     public static void send(ShowcaseSavedData data, Consumer<ShowcaseSyncPayload> out) {
@@ -78,7 +144,7 @@ public final class ShowcaseNetwork {
     }
 
     public static void broadcast(ShowcaseSavedData data) {
-        send(data, PacketDistributor::sendToAllPlayers);
+        send(data, ShowcaseNetwork::sendToAllPlayers);
     }
 
     private static void reject(ServerPlayer player) {
@@ -146,9 +212,10 @@ public final class ShowcaseNetwork {
         var links = old.links();
         String json = p.payloadJson();
         if (p.op() == Op.SET_LINKS) {
-            links = Objects.requireNonNull(JSON.fromJson(json, new TypeToken<Field<List<ShowcaseLink>>>(){}));
+            Field<List<ShowcaseLink>> parsed = JSON.fromJson(json, new TypeToken<Field<List<ShowcaseLink>>>() {}.getType());
+            links = Objects.requireNonNull(parsed);
         } else {
-            var value = Objects.requireNonNull(JSON.fromJson(json, new TypeToken<Field<String>>(){}));
+            Field<String> value = Objects.requireNonNull(JSON.fromJson(json, new TypeToken<Field<String>>() {}.getType()));
             switch (p.op()) {
                 case SET_NAME -> name = value;
                 case SET_DESC -> desc = value;

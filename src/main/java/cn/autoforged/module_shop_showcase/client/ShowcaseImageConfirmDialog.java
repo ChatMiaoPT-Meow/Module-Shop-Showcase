@@ -23,7 +23,7 @@ final class ShowcaseImageConfirmDialog extends ShowcaseDialog {
         this.file = file;
         bytes = Files.size(file);
         if (bytes<=0 || bytes>32*1024*1024) throw new IOException();
-        preview = Image.makeDeferredFromEncodedBytes(Files.readAllBytes(file));
+        preview = Image.makeFromEncoded(Files.readAllBytes(file));
         if (preview==null) throw new IOException();
         if ((long)preview.getWidth()*preview.getHeight()>64000000) {
             preview.close();

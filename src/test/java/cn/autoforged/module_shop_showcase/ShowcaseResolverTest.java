@@ -57,7 +57,7 @@ class ShowcaseResolverTest {
         ShowcaseNetwork.send(data,packets::add);
         assertTrue(packets.size()>1);
         var provider = new ShowcaseClientState();
-        var key = EntryKey.parse(packets.getFirst().entryPatches().keySet().iterator().next()).orElseThrow();
+        var key = EntryKey.parse(packets.get(0).entryPatches().keySet().iterator().next()).orElseThrow();
         var ctx = new DisplayContext(key,null,null,true,"mall");
         try {
             for (var packet : packets) {

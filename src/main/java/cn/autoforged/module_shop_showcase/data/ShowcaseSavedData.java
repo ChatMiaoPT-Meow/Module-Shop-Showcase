@@ -5,13 +5,12 @@ import cn.autoforged.module_shop.api.catalog.ShopScope;
 import cn.autoforged.module_shop.api.identity.*;
 import com.google.gson.*;
 import com.mojang.logging.LogUtils;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,7 +32,7 @@ public final class ShowcaseSavedData extends SavedData {
 
     public static ShowcaseSavedData get(MinecraftServer server) {
         var data = server.overworld().getDataStorage().computeIfAbsent(
-                new Factory<>(ShowcaseSavedData::new, ShowcaseSavedData::load), "module_shop_showcase");
+                ShowcaseSavedData::load, ShowcaseSavedData::new, "module_shop_showcase");
         if (!data.defaultsChecked) {
             data.defaultsChecked = true;
             var file = FMLPaths.CONFIGDIR.get().resolve("module_shop_showcase/defaults.json");
@@ -96,13 +95,13 @@ public final class ShowcaseSavedData extends SavedData {
 
     public void collectReferencedMediaIds(Consumer<String> out) { collect(table(), out); }
 
-    @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    @Override public CompoundTag save(CompoundTag tag) {
         tag.putByteArray("table", JSON.toJson(table()).getBytes(StandardCharsets.UTF_8));
         tag.putLong("revision", revision);
         return tag;
     }
 
-    public static ShowcaseSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static ShowcaseSavedData load(CompoundTag tag) {
         var data = new ShowcaseSavedData();
         data.importJson(JsonParser.parseString(new String(tag.getByteArray("table"), StandardCharsets.UTF_8))
                 .getAsJsonObject(), false, false);

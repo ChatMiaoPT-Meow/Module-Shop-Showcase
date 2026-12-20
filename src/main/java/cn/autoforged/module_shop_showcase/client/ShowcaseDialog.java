@@ -9,10 +9,10 @@ import cn.autoforged.module_shop.client.ui.widget.SkiaTextField;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload.*;
+import cn.autoforged.module_shop_showcase.network.ShowcaseNetwork;
 import io.github.humbleui.skija.Canvas;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.*;
 
@@ -108,7 +108,7 @@ abstract class ShowcaseDialog extends Screen {
         if (ctx.parentScreen() != null) {
             ctx.parentScreen().render(graphics, -10000, -10000, tick);
         } else {
-            renderTransparentBackground(graphics);
+            renderBackground(graphics);
         }
         float dt = clock.tick();
         hits.clear();
@@ -184,7 +184,7 @@ abstract class ShowcaseDialog extends Screen {
             busy = false;
             return;
         }
-        PacketDistributor.sendToServer(message);
+        ShowcaseNetwork.sendToServer(message);
         onClose();
     }
 

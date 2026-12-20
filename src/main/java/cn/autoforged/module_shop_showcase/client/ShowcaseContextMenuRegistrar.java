@@ -24,8 +24,8 @@ public final class ShowcaseContextMenuRegistrar {
         menu("desc",30,c -> open(new ShowcaseDescDialog(c)));
         menu("links",40,c -> open(new ShowcaseLinksDialog(c)));
         menu("reset",50,c -> open(new ShowcaseResetDialog(c,List.of())));
-        batch("batch_image",10,items -> pick(items.getFirst(),items));
-        batch("batch_clear",20,items -> open(new ShowcaseResetDialog(items.getFirst(),items)));
+        batch("batch_image",10,items -> pick(items.get(0),items));
+        batch("batch_clear",20,items -> open(new ShowcaseResetDialog(items.get(0),items)));
     }
 
     private static void menu(String key,int order,Consumer<ActionContext> action) {

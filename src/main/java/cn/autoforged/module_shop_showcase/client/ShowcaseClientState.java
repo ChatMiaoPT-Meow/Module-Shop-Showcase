@@ -5,11 +5,11 @@ import cn.autoforged.module_shop.api.client.ItemPresentationApi.*;
 import cn.autoforged.module_shop.api.identity.*;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.network.*;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 import java.util.*;
 import java.util.function.IntConsumer;
@@ -25,14 +25,14 @@ public final class ShowcaseClientState implements ItemPresentationProvider {
     public static void install(IEventBus bus) {
         bus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() -> {
             ItemPresentationApi.register(new ShowcaseClientState());
-            if (net.neoforged.fml.ModList.get().isLoaded("atomlib") && ShopTheme.atomLibAvailable()) {
+            if (ModList.get().isLoaded("atomlib") && ShopTheme.atomLibAvailable()) {
                 ShowcaseContextMenuRegistrar.register();
                 var overlay = new ShowcaseHoverOverlay();
                 ShopOverlayApi.register(100, overlay);
                 closeOverlay = overlay::onScreenClosed;
             }
         }));
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> logout());
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> logout());
     }
 
     public static void sync(ShowcaseSyncPayload p) {
@@ -60,7 +60,7 @@ public final class ShowcaseClientState implements ItemPresentationProvider {
 
     static void query(BlueprintKey key, IntConsumer callback) {
         countCallback = callback;
-        PacketDistributor.sendToServer(new ShowcaseCountQueryPayload(++request, key.encode()));
+        ShowcaseNetwork.sendToServer(new ShowcaseCountQueryPayload(++request, key.encode()));
     }
 
     static void cancelQuery() { countCallback = null; }

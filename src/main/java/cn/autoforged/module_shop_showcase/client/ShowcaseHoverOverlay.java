@@ -12,6 +12,7 @@ import io.github.humbleui.types.Rect;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.util.Mth;
 
 import java.net.URI;
 import java.util.*;
@@ -74,8 +75,8 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
         float desiredH = 38.0F + (detail.mediaId() != null ? 92.0F : 0.0F)
                 + (detail.description() != null ? 68.0F : 0.0F) + 22.0F * detail.links().size();
         h = Math.min(f.screenH() - 8.0F, Math.max(54.0F, desiredH));
-        x = Math.clamp(x, 4.0F, Math.max(4.0F, f.screenW() - w - 4.0F));
-        y = Math.clamp(source.y() - 8.0F, 4.0F, Math.max(4.0F, f.screenH() - h - 4.0F));
+        x = Mth.clamp(x, 4.0F, Math.max(4.0F, f.screenW() - w - 4.0F));
+        y = Mth.clamp(source.y() - 8.0F, 4.0F, Math.max(4.0F, f.screenH() - h - 4.0F));
         edge = toRight ? x : x + w;
     }
 

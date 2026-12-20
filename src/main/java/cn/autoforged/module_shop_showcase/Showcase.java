@@ -2,30 +2,33 @@ package cn.autoforged.module_shop_showcase;
 
 import cn.autoforged.module_shop.api.ModuleShopApi;
 import cn.autoforged.module_shop.api.template.TemplateExtensionApi.TemplateExtension;
-import cn.autoforged.module_shop_showcase.client.ShowcaseClientState;
 import cn.autoforged.module_shop_showcase.data.ShowcaseSavedData;
 import cn.autoforged.module_shop_showcase.network.ShowcaseNetwork;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 @Mod(ShowcaseNetwork.ID)
 public final class Showcase {
-    public Showcase(IEventBus bus, Dist dist) {
-        bus.addListener(ShowcaseNetwork::register);
+    public Showcase() {
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        ShowcaseNetwork.register();
         bus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(Showcase::templates));
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ShowcaseSavedData.get(e.getServer()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+        MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ShowcaseSavedData.get(e.getServer()));
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer player)
-                ShowcaseNetwork.send(ShowcaseSavedData.get(player.server), p -> PacketDistributor.sendToPlayer(player, p));
+                ShowcaseNetwork.send(ShowcaseSavedData.get(player.server), p -> ShowcaseNetwork.sendToPlayer(player, p));
         });
-        if (dist == Dist.CLIENT) ShowcaseClientState.install(bus);
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            cn.autoforged.module_shop_showcase.client.ShowcaseClientState.install(bus);
+        }
     }
 
     private static ShowcaseSavedData current() {

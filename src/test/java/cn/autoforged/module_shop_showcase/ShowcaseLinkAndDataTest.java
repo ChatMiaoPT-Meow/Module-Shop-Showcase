@@ -60,7 +60,7 @@ class ShowcaseLinkAndDataTest {
         String id = new EntryKey("mall","one").encode();
         data.replace(new ShowcaseSavedData.Table(Map.of(id,patch),
                 Map.of(new BlueprintKey("machine","one").encode(),patch)),false);
-        var loaded = ShowcaseSavedData.load(data.save(new CompoundTag(),null),null);
+        var loaded = ShowcaseSavedData.load(data.save(new CompoundTag()));
         assertEquals(data.table(),loaded.table());
         assertEquals(1,loaded.revision());
         var copy = new ShowcaseSavedData();

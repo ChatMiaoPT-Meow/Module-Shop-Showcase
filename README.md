@@ -1,6 +1,6 @@
-# Module-Shop: Showcase 1.0.0
+# Module-Shop: Showcase 1.0.0 (Forge 1.20.1)
 
-适用于 Minecraft 1.21.1、NeoForge 21.1 和 Module-Shop 1.9.0。客户端安装 AtomLib 0.4.0 后启用编辑菜单和 Skia 浮窗。未加载 AtomLib 时只注册展示提供者。附属不添加页面。
+适用于 Minecraft 1.20.1、Forge 47.4.9 和 Module-Shop 1.9.1（API 1.8.0+）。客户端安装 AtomLib 0.4.0 后启用编辑菜单和 Skia 浮窗。未加载 AtomLib 时只注册展示提供者。附属不添加页面。
 
 ## 使用
 
@@ -36,4 +36,4 @@
 
 ## 构建
 
-使用 Java 21，在仓库根目录运行 `./gradlew test build`。编译依赖 `libs/module_shop-1.9.0-api.jar`。游戏内联调需要主体运行时。模板入口由主体鉴权，附属的玩家修改和影响数查询另行要求解锁管理员权限。同步表供客户端按揭示状态解析，不能用于对修改过的客户端保密。
+使用 Java 17，在仓库根目录运行 `./gradlew test build`。编译依赖 `libs/atomlib-1.20.1-forge-0.4.0.jar` 与 `module_shop-1.9.1-api.jar`（可通过 `-Pmodule_shop_api_jar=<路径>` 或 `-Pmodule_shop_root=<主仓目录>` 指定）。游戏内联调需要主体运行时。模板入口由主体鉴权，附属的玩家修改和影响数查询另行要求解锁管理员权限。同步表供客户端按揭示状态解析，不能用于对修改过的客户端保密。
