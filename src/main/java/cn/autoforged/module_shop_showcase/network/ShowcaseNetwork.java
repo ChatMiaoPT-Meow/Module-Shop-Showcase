@@ -11,7 +11,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -25,7 +25,7 @@ public final class ShowcaseNetwork {
     public static final String ID = "module_shop_showcase";
 
     static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> type(String name) {
-        return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ID, name));
+        return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(ID, name));
     }
 
     private static <T> StreamCodec<FriendlyByteBuf,T> codec(Class<T> type, int limit) {
@@ -47,7 +47,7 @@ public final class ShowcaseNetwork {
             try {
                 var key = BlueprintKey.parse(checkKey(p.blueprintKey(), true)).orElseThrow();
                 PacketDistributor.sendToPlayer(player, new ShowcaseCountResultPayload(p.request(),
-                        countBlueprintMatches(player.server, key)));
+                        countBlueprintMatches(player.level().getServer(), key)));
             } catch (RuntimeException invalid) { reject(player); }
         });
     }
@@ -101,7 +101,7 @@ public final class ShowcaseNetwork {
 
     private static void mutate(ServerPlayer player, ShowcaseMutationPayload p) {
         if (!ModuleShopApi.adminAuth().requireUnlockedAdmin(player)) return;
-        var data = get(player.server);
+        var data = get(player.level().getServer());
         int count;
         try {
             boolean batch = p.op() == Op.BATCH_CLEAR || p.op() == Op.BATCH_SET_MEDIA;

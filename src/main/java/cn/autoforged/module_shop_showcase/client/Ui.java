@@ -2,12 +2,24 @@ package cn.autoforged.module_shop_showcase.client;
 
 import cn.autoforged.module_shop.api.client.ShopTheme;
 import cn.autoforged.module_shop.client.ui.render.Text;
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.humbleui.skija.Canvas;
 import io.github.humbleui.skija.Image;
 import io.github.humbleui.types.Rect;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 final class Ui {
+    static int mouseButton(MouseButtonEvent event) {
+        if (event == null) return -1;
+        return switch (event.button()) {
+            case InputConstants.MOUSE_BUTTON_LEFT -> 0;
+            case InputConstants.MOUSE_BUTTON_RIGHT -> 1;
+            case InputConstants.MOUSE_BUTTON_MIDDLE -> 2;
+            default -> event.button();
+        };
+    }
+
     static Component label(String key, Object... args) {
         return Component.translatable("module_shop_showcase." + key, args);
     }

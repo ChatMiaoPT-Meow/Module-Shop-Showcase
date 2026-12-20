@@ -44,7 +44,7 @@ final class ShowcaseImageConfirmDialog extends ShowcaseDialog {
             }
             @Override public void onFailed(String reason) {
                 minecraft.execute(() -> {
-                    if (session==ShowcaseClientState.session && minecraft.screen==ShowcaseImageConfirmDialog.this) {
+                    if (session==ShowcaseClientState.session && minecraft.gui.screen()==ShowcaseImageConfirmDialog.this) {
                         busy = false;
                         error = tr("image_error");
                     }

@@ -8,8 +8,8 @@ import cn.autoforged.module_shop_showcase.network.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.*;
 import java.util.function.IntConsumer;
@@ -60,7 +60,7 @@ public final class ShowcaseClientState implements ItemPresentationProvider {
 
     static void query(BlueprintKey key, IntConsumer callback) {
         countCallback = callback;
-        PacketDistributor.sendToServer(new ShowcaseCountQueryPayload(++request, key.encode()));
+        ClientPacketDistributor.sendToServer(new ShowcaseCountQueryPayload(++request, key.encode()));
     }
 
     static void cancelQuery() { countCallback = null; }

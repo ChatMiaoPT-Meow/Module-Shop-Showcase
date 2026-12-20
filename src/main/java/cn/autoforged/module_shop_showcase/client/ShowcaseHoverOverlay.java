@@ -7,11 +7,13 @@ import cn.autoforged.module_shop.client.ui.render.*;
 import cn.autoforged.module_shop.client.ui.v2.V2;
 import cn.autoforged.module_shop.client.ui.widget.ScrollController;
 import cn.autoforged.module_shop_showcase.data.*;
+import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.humbleui.skija.Canvas;
 import io.github.humbleui.types.Rect;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.util.Util;
 
 import java.net.URI;
 import java.util.*;
@@ -201,11 +203,14 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
             for (var row : buttons.entrySet()) {
                 if (!hit(row.getKey(),mx,my)) continue;
                 String url = row.getValue().url();
-                var mc = Minecraft.getInstance();
-                mc.setScreen(new ConfirmLinkScreen(ok -> {
-                    if (ok && ShowcaseLink.validateHttpsUrl(url)) Util.getPlatform().openUri(URI.create(url));
-                    mc.setScreen(f.screen());
-                },url,false));
+                if (ShowcaseLink.validateHttpsUrl(url)) {
+                    URI uri = URI.create(url);
+                    var mc = Minecraft.getInstance();
+                    mc.gui.setScreen(new ConfirmLinkScreen(ok -> {
+                        if (ok && ShowcaseLink.validateHttpsUrl(url)) Blaze3D.openUri(uri);
+                        mc.gui.setScreen(f.screen());
+                    }, uri, false));
+                }
                 break;
             }
         }
@@ -213,7 +218,7 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
     }
 
     @Override public boolean keyPressed(int key,int scan,int mods) {
-        if (key!=256 || !bridge.visible()) return false;
+        if (key != InputConstants.KEY_ESCAPE || !bridge.visible()) return false;
         bridge.escape();
         returning = bridge.visible();
         waitForExit = !returning;

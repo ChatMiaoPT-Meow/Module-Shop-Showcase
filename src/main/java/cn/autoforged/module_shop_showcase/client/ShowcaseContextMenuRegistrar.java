@@ -43,13 +43,13 @@ public final class ShowcaseContextMenuRegistrar {
                 }));
     }
 
-    private static void open(Screen dialog) { Minecraft.getInstance().setScreen(dialog); }
+    private static void open(Screen dialog) { Minecraft.getInstance().gui.setScreen(dialog); }
 
     private static void pick(ActionContext ctx,List<ActionContext> items) {
         var mc = Minecraft.getInstance();
         long session = ShowcaseClientState.session;
         ClientShopMediaApi.pickLocalImage(file -> mc.execute(() -> {
-            if (session != ShowcaseClientState.session || file == null || mc.screen != ctx.parentScreen()) return;
+            if (session != ShowcaseClientState.session || file == null || mc.gui.screen() != ctx.parentScreen()) return;
             try {
                 open(new ShowcaseImageConfirmDialog(ctx,items,file));
             } catch (Exception invalid) {

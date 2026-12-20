@@ -23,7 +23,7 @@ public final class Showcase {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ShowcaseSavedData.get(e.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer player)
-                ShowcaseNetwork.send(ShowcaseSavedData.get(player.server), p -> PacketDistributor.sendToPlayer(player, p));
+                ShowcaseNetwork.send(ShowcaseSavedData.get(player.level().getServer()), p -> PacketDistributor.sendToPlayer(player, p));
         });
         if (dist == Dist.CLIENT) ShowcaseClientState.install(bus);
     }

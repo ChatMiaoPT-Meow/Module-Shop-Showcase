@@ -5,12 +5,15 @@ import cn.autoforged.module_shop.api.catalog.ShopScope;
 import cn.autoforged.module_shop.api.identity.*;
 import com.google.gson.*;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.DataResult;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -31,9 +34,28 @@ public final class ShowcaseSavedData extends SavedData {
     public Table table() { return new Table(entryPatches, blueprintPatches); }
     public long revision() { return revision; }
 
+    private static final SavedDataType<ShowcaseSavedData> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath("module_shop_showcase", "module_shop_showcase"),
+            level -> new ShowcaseSavedData(),
+            level -> {
+                var regs = level == null ? null : level.registryAccess();
+                return CompoundTag.CODEC.flatXmap(tag -> {
+                    try {
+                        return DataResult.success(load(tag, regs));
+                    } catch (RuntimeException ex) {
+                        return DataResult.error(() -> "Invalid showcase data: " + ex);
+                    }
+                }, data -> {
+                    try {
+                        return DataResult.success(data.save(new CompoundTag(), regs));
+                    } catch (RuntimeException ex) {
+                        return DataResult.error(() -> "Cannot encode showcase data: " + ex);
+                    }
+                });
+            });
+
     public static ShowcaseSavedData get(MinecraftServer server) {
-        var data = server.overworld().getDataStorage().computeIfAbsent(
-                new Factory<>(ShowcaseSavedData::new, ShowcaseSavedData::load), "module_shop_showcase");
+        var data = server.overworld().getDataStorage().computeIfAbsent(TYPE);
         if (!data.defaultsChecked) {
             data.defaultsChecked = true;
             var file = FMLPaths.CONFIGDIR.get().resolve("module_shop_showcase/defaults.json");
@@ -96,7 +118,7 @@ public final class ShowcaseSavedData extends SavedData {
 
     public void collectReferencedMediaIds(Consumer<String> out) { collect(table(), out); }
 
-    @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putByteArray("table", JSON.toJson(table()).getBytes(StandardCharsets.UTF_8));
         tag.putLong("revision", revision);
         return tag;
@@ -104,9 +126,10 @@ public final class ShowcaseSavedData extends SavedData {
 
     public static ShowcaseSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         var data = new ShowcaseSavedData();
-        data.importJson(JsonParser.parseString(new String(tag.getByteArray("table"), StandardCharsets.UTF_8))
+        byte[] raw = tag.getByteArray("table").orElseThrow(() -> new IllegalArgumentException("Missing showcase table"));
+        data.importJson(JsonParser.parseString(new String(raw, StandardCharsets.UTF_8))
                 .getAsJsonObject(), false, false);
-        data.revision = Math.max(0, tag.getLong("revision"));
+        data.revision = Math.max(0, tag.getLongOr("revision", 0L));
         data.setDirty(false);
         return data;
     }

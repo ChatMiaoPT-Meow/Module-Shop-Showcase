@@ -9,10 +9,13 @@ import cn.autoforged.module_shop.client.ui.widget.SkiaTextField;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload.*;
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.humbleui.skija.Canvas;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import java.util.*;
 
@@ -104,11 +107,11 @@ abstract class ShowcaseDialog extends Screen {
         error = "";
     }
 
-    @Override public void render(GuiGraphics graphics, int mx, int my, float tick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mx, int my, float tick) {
         if (ctx.parentScreen() != null) {
-            ctx.parentScreen().render(graphics, -10000, -10000, tick);
+            ctx.parentScreen().extractRenderState(graphics, -10000, -10000, tick);
         } else {
-            renderTransparentBackground(graphics);
+            extractTransparentBackground(graphics);
         }
         float dt = clock.tick();
         hits.clear();
@@ -150,11 +153,13 @@ abstract class ShowcaseDialog extends Screen {
             }
             Draw.stroke(c, px, py, pw, ph, 10.0F, 0.85F, ShopTheme.border());
         });
-        for (var widget : renderables) widget.render(graphics, mx, my, tick);
+        for (var widget : renderables) widget.extractRenderState(graphics, mx, my, tick);
     }
 
-    @Override public boolean mouseClicked(double mx, double my, int button) {
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (busy) return true;
+        double mx = event.x(), my = event.y();
+        int button = mouseButton(event);
         for (var field : textFields) {
             if (field.mouseClicked(mx, my, button)) {
                 for (var other : textFields) if (other != field) other.blur();
@@ -169,11 +174,39 @@ abstract class ShowcaseDialog extends Screen {
                 return true;
             }
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(event, isDoubleClick);
+    }
+
+    @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (busy) return true;
+        double mx = event.x(), my = event.y();
+        int button = mouseButton(event);
+        for (var field : textFields) {
+            if (field.mouseDragged(mx, my, button, dx, dy)) return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (busy) return true;
+        double mx = event.x(), my = event.y();
+        int button = mouseButton(event);
+        boolean handled = false;
+        for (var field : textFields) handled |= field.mouseReleased(mx, my, button);
+        return handled || super.mouseReleased(event);
+    }
+
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
+            for (var field : textFields) {
+                if (field.handleEscapeKey()) return true;
+            }
+        }
+        return super.keyPressed(event);
     }
 
     void send(Op op,Object field) {
-        if (session != ShowcaseClientState.session || minecraft.screen != this) return;
+        if (session != ShowcaseClientState.session || minecraft.gui.screen() != this) return;
         var message = new ShowcaseMutationPayload(blueprint ? Scope.BLUEPRINT : Scope.ENTRY,
                 ctx.key().encode(), blueprint && sharedKey != null ? sharedKey.encode() : null, op,
                 ShowcaseSavedData.JSON.toJson(field), batch);
@@ -184,11 +217,11 @@ abstract class ShowcaseDialog extends Screen {
             busy = false;
             return;
         }
-        PacketDistributor.sendToServer(message);
+        ClientPacketDistributor.sendToServer(message);
         onClose();
     }
 
     @Override public void removed() { ShowcaseClientState.cancelQuery(); }
-    @Override public void onClose() { minecraft.setScreen(ctx.parentScreen()); }
+    @Override public void onClose() { minecraft.gui.setScreen(ctx.parentScreen()); }
     @Override public boolean isPauseScreen() { return false; }
 }

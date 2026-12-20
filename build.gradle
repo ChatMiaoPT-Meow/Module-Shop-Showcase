@@ -1,20 +1,16 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.144'
+    id 'net.neoforged.moddev' version '2.0.150'
 }
 
 version = mod_version
 group = 'cn.autoforged.module_shop_showcase'
 base { archivesName = 'module_shop_showcase' }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
     version = project.neo_version
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
     runs {
         client { client() }
         server { server(); programArgument '--nogui' }
@@ -59,10 +55,50 @@ dependencies {
     }
 }
 
-tasks.named('test', Test).configure {
-    useJUnitPlatform()
-    classpath += sourceSets.main.runtimeClasspath
-    testLogging { events 'passed', 'failed', 'skipped' }
+def nonAsciiProjectPath = !projectDir.path.chars().allMatch { it < 128 }
+if (nonAsciiProjectPath) {
+    def asciiSafeRoot = new File(System.getProperty('java.io.tmpdir'), 'ms-showcase-263-junit-safe')
+    def syncMainForTest = tasks.register('syncMainClassesForTest', Sync) {
+        from sourceSets.main.output.classesDirs
+        into new File(asciiSafeRoot, 'main-classes')
+    }
+    def syncTestClasses = tasks.register('syncTestClassesForTest', Sync) {
+        from sourceSets.test.output.classesDirs
+        into new File(asciiSafeRoot, 'test-classes')
+    }
+    def syncMcJars = tasks.register('syncMcJarsForTest', Sync) {
+        from(layout.buildDirectory.dir('moddev/artifacts')) {
+            include "minecraft-patched-${project.neo_version}-merged.jar", "minecraft-patched-${project.neo_version}.jar", "neoforge-${project.neo_version}-merged.jar", "neoforge-${project.neo_version}.jar"
+        }
+        dependsOn 'createMinecraftArtifacts'
+        into new File(asciiSafeRoot, 'mc-jars')
+    }
+    def syncExtJars = tasks.register('syncExtJarsForTest', Sync) {
+        from files(shopApiJar)
+        into new File(asciiSafeRoot, 'ext-jars')
+    }
+    def asciiRuntimeDeps = (sourceSets.test.runtimeClasspath + sourceSets.main.runtimeClasspath).filter { File f ->
+        f.isFile() && f.path.chars().allMatch { it < 128 }
+    }
+    tasks.named('test', Test).configure {
+        dependsOn syncMainForTest, syncTestClasses, syncMcJars, syncExtJars
+        useJUnitPlatform()
+        testClassesDirs = files(new File(asciiSafeRoot, 'test-classes'))
+        classpath = files(
+                new File(asciiSafeRoot, 'test-classes'),
+                new File(asciiSafeRoot, 'main-classes'),
+                asciiRuntimeDeps,
+                fileTree(new File(asciiSafeRoot, 'mc-jars')),
+                fileTree(new File(asciiSafeRoot, 'ext-jars'))
+        )
+        testLogging { events 'passed', 'failed', 'skipped' }
+    }
+} else {
+    tasks.named('test', Test).configure {
+        useJUnitPlatform()
+        classpath += sourceSets.main.runtimeClasspath
+        testLogging { events 'passed', 'failed', 'skipped' }
+    }
 }
 
 tasks.named('jar', Jar).configure {

@@ -17,7 +17,11 @@ final class ShowcaseDescDialog extends ShowcaseDialog {
 
     @Override void fields() {
         String value = box == null ? current().description() : box.getValue();
-        box = addRenderableWidget(new MultiLineEditBox(font,x,y+55,w,88,label("desc"),title));
+        box = addRenderableWidget(MultiLineEditBox.builder()
+                .setX(x)
+                .setY(y + 55)
+                .setPlaceholder(label("desc"))
+                .build(font, w, 88, title));
         box.setCharacterLimit(2000);
         box.setValue(Objects.requireNonNullElse(value,""));
         setInitialFocus(box);
