@@ -2,6 +2,8 @@ package cn.autoforged.module_shop_showcase.client;
 
 import cn.autoforged.module_shop.api.client.ItemContextMenuApi.ActionContext;
 import cn.autoforged.module_shop.api.client.ShopTheme;
+import cn.autoforged.module_shop.client.ui.render.Text;
+import cn.autoforged.module_shop.client.ui.v2.V2;
 import cn.autoforged.module_shop.client.ui.widget.SkiaTextField;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.data.ShowcasePatch.Field;
@@ -39,27 +41,36 @@ final class ShowcaseLinksDialog extends ShowcaseDialog {
     @Override void changeScope() { load(); show(0); }
     @Override void fields() {
         if (name != null) store();
-        name = skiaInput(82, 48, rows.get(index).label(), tr("label"));
-        url = skiaInput(108, 2048, rows.get(index).url(), "https://");
+        name = skiaInput(74, 48, rows.get(index).label(), tr("label"));
+        url = skiaInput(98, 2048, rows.get(index).url(), "https://");
     }
     @Override void body(Canvas c) {
+        float rowY = y + 48.0F;
+        float pillW = 20.0F;
+        float pillStep = pillW + ShopTheme.CTRL_GAP;
         for (int i = 0; i < rows.size(); i++) {
             int target = i;
-            button(c, x + i * 26, y + 54, 24, "" + (i + 1), i == index, () -> { store(); show(target); });
+            button(c, x + i * pillStep, rowY, pillW, "" + (i + 1), i == index, () -> { store(); show(target); });
         }
-        if (rows.size() < 6) button(c, x + w - 94, y + 54, 44, tr("add"), false, () -> {
-            store();
-            rows.add(new Draft("", ""));
-            show(rows.size() - 1);
-        });
-        button(c, x + w - 46, y + 54, 46, tr("remove"), false, () -> {
+        float rmW = 44.0F;
+        float addW = 44.0F;
+        float rmX = x + w - rmW;
+        if (rows.size() < 6) {
+            button(c, rmX - ShopTheme.CTRL_GAP - addW, rowY, addW, tr("add"), false, () -> {
+                store();
+                rows.add(new Draft("", ""));
+                show(rows.size() - 1);
+            });
+        }
+        button(c, rmX, rowY, rmW, tr("remove"), false, () -> {
             rows.remove(index);
             if (rows.isEmpty()) rows.add(new Draft("", ""));
             show(Math.min(index, rows.size() - 1));
         });
         boolean valid = ShowcaseLink.validateHttpsUrl(url.value());
-        text(c, valid ? Ui.host(java.net.URI.create(url.value()).getHost(), w, 9.5F) : tr("https"),
-                x, y + 142, w, 9.5F, valid ? ShopTheme.green() : ShopTheme.red());
+        int statusColor = ShopTheme.adaptiveAccent(valid ? ShopTheme.green() : ShopTheme.red());
+        V2.medium(c, valid ? Ui.host(java.net.URI.create(url.value()).getHost(), w, 9.0F) : tr("https"),
+                9.0F, statusColor, x, y + 128.0F, w, Text.Align.LEFT);
     }
 
     @Override void apply() {

@@ -15,16 +15,16 @@ final class ShowcaseRenameDialog extends ShowcaseDialog {
 
     ShowcaseRenameDialog(ActionContext ctx) { super("rename", ctx, List.of()); }
 
-    @Override int dialogHeight() { return 132; }
+    @Override int dialogHeight() { return 122; }
 
     @Override void fields() {
         String prev = box == null ? current().displayName() : box.value();
-        box = skiaInput(70, 48, prev, tr("rename"));
+        box = skiaInput(64, 48, prev, tr("rename"));
         setInitialFocus(box.editBox());
     }
     @Override void changeScope() { box.setValue(Objects.requireNonNullElse(current().displayName(), "")); }
     @Override void body(Canvas c) {
-        text(c, tr("name_hint"), x, y + 58, w, 9.5F, ShopTheme.text2());
+        text(c, tr("name_hint"), x, y + 52, w, 9.0F, ShopTheme.text2());
     }
     @Override void apply() {
         send(Op.SET_NAME, box.value().isBlank() ? Field.clear() : Field.set(box.value()));

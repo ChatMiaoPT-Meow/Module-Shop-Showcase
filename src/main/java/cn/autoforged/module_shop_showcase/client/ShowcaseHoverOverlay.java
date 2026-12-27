@@ -49,12 +49,15 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
                 && source.x() == slot.x() && source.y() == slot.y();
     }
 
+    private static final float LINK_H = 19.0F;
+    private static final float LINK_STEP = LINK_H + ShopTheme.CTRL_GAP;
+
     private void position(OverlayFrame f) {
         float targetW = Math.min(196.0F, Math.max(136.0F, f.screenW() * 0.27F));
-        float rightStart = source.x() + source.w() + 5.0F;
-        float leftEnd = source.x() - 5.0F;
-        float rightAvail = f.screenW() - 4.0F - rightStart;
-        float leftAvail = leftEnd - 4.0F;
+        float rightStart = source.x() + source.w() + ShopTheme.CTRL_GAP;
+        float leftEnd = source.x() - ShopTheme.CTRL_GAP;
+        float rightAvail = f.screenW() - ShopTheme.GAP - rightStart;
+        float leftAvail = leftEnd - ShopTheme.GAP;
         boolean toRight;
         if (rightAvail >= targetW) {
             toRight = true;
@@ -66,18 +69,20 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
             x = leftEnd - w;
         } else {
             // Wide list row fallback: dock cleanly to opposite side of cursor without squishing popover.
-            w = Math.min(targetW, Math.max(120.0F, f.screenW() - 8.0F));
+            w = Math.min(targetW, Math.max(120.0F, f.screenW() - ShopTheme.GAP * 2.0F));
             boolean mouseLeftHalf = f.mouseX() < f.panelX() + f.panelW() * 0.52F;
             toRight = mouseLeftHalf;
             x = mouseLeftHalf
-                    ? Math.min(f.screenW() - w - 4.0F, f.panelX() + f.panelW() - w - 6.0F)
-                    : Math.max(4.0F, f.panelX() + 6.0F);
+                    ? Math.min(f.screenW() - w - ShopTheme.GAP, f.panelX() + f.panelW() - w - ShopTheme.STAGE_PAD)
+                    : Math.max(ShopTheme.GAP, f.panelX() + ShopTheme.STAGE_PAD);
         }
-        float desiredH = 38.0F + (detail.mediaId() != null ? 92.0F : 0.0F)
-                + (detail.description() != null ? 68.0F : 0.0F) + 22.0F * detail.links().size();
-        h = Math.min(f.screenH() - 8.0F, Math.max(54.0F, desiredH));
-        x = Math.clamp(x, 4.0F, Math.max(4.0F, f.screenW() - w - 4.0F));
-        y = Math.clamp(source.y() - 8.0F, 4.0F, Math.max(4.0F, f.screenH() - h - 4.0F));
+        int linkCount = detail.links().size();
+        float linksH = linkCount > 0 ? linkCount * LINK_STEP - ShopTheme.CTRL_GAP : 0.0F;
+        float desiredH = ShopTheme.STAGE_PAD * 2.0F + 26.0F + (detail.mediaId() != null ? 92.0F : 0.0F)
+                + (detail.description() != null ? 68.0F : 0.0F) + linksH;
+        h = Math.min(f.screenH() - ShopTheme.GAP * 2.0F, Math.max(54.0F, desiredH));
+        x = Math.clamp(x, ShopTheme.GAP, Math.max(ShopTheme.GAP, f.screenW() - w - ShopTheme.GAP));
+        y = Math.clamp(source.y() - ShopTheme.GAP, ShopTheme.GAP, Math.max(ShopTheme.GAP, f.screenH() - h - ShopTheme.GAP));
         edge = toRight ? x : x + w;
     }
 
@@ -93,8 +98,25 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
         lastX = mx;
         lastY = my;
         if (bridge.state() == LIGHTBOX) {
-            Draw.fill(c,0,0,f.screenW(),f.screenH(),0,Draw.alpha(ShopTheme.sheet(),0.96f));
-            full = image(c,ClientShopMediaApi.getSkiaImage(detail.mediaId()),10,10,f.screenW()-20,f.screenH()-20);
+            Draw.fill(c, 0, 0, f.screenW(), f.screenH(), 0, 0xA8080C16);
+            var img = ClientShopMediaApi.getSkiaImage(detail.mediaId());
+            if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
+                float margin = ShopTheme.GAP + ShopTheme.STAGE_PAD;
+                float maxW = Math.max(16.0F, f.screenW() - margin * 2.0F);
+                float maxH = Math.max(16.0F, f.screenH() - margin * 2.0F);
+                float scale = Math.min(maxW / img.getWidth(), maxH / img.getHeight());
+                float dw = img.getWidth() * scale;
+                float dh = img.getHeight() * scale;
+                float fw = dw + ShopTheme.STAGE_PAD * 2.0F;
+                float fh = dh + ShopTheme.STAGE_PAD * 2.0F;
+                float fx = (f.screenW() - fw) * 0.5F;
+                float fy = (f.screenH() - fh) * 0.5F;
+                Draw.outerShadow(c, fx, fy, fw, fh, ShopTheme.CARD_R, 18.0F, 4.0F, ShopTheme.shadow());
+                ShopTheme.popupPanel(c, fx, fy, fw, fh, ShopTheme.CARD_R);
+                full = image(c, img, fx + ShopTheme.STAGE_PAD, fy + ShopTheme.STAGE_PAD, dw, dh, ShopTheme.STAGE_CARD_R);
+            } else {
+                full = Rect.makeXYWH(0, 0, 0, 0);
+            }
             return;
         }
         if (waitForExit && same(slot)) return;
@@ -113,50 +135,54 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
             bridge.move(Util.getMillis(),true,false,mx,my,0,0,0);
         }
         if (!bridge.visible()) return;
-        Draw.outerShadow(c, x, y, w, h, 7.0F, 12.0F, 3.0F, ShopTheme.shadow());
+        Draw.outerShadow(c, x, y, w, h, ShopTheme.CARD_R, 14.0F, 3.0F, ShopTheme.shadow());
+        ShopTheme.popupPanel(c, x, y, w, h, ShopTheme.CARD_R);
         int panelSaved = c.save();
         try {
-            c.clipRRect(io.github.humbleui.types.RRect.makeXYWH(x, y, w, h, 7.0F),
+            c.clipRRect(io.github.humbleui.types.RRect.makeXYWH(x, y, w, h, ShopTheme.CARD_R),
                     io.github.humbleui.skija.ClipMode.INTERSECT, true);
-            Draw.fill(c, x, y, w, h, 7.0F, ShopTheme.sheet() | 0xFF000000);
-            ShopTheme.dialogPanel(c, x, y, w, h);
-            float left = x + 7.0F, width = w - 14.0F;
-            float top = y + 6.0F;
+            float pad = ShopTheme.STAGE_PAD;
+            float left = x + pad, width = w - pad * 2.0F;
+            float top = y + pad;
             photo = null;
             if (detail.mediaId() != null) {
-                float height = Math.min(86.0F, h * 0.48F);
-                photo = image(c, ClientShopMediaApi.getSkiaThumbnail(detail.mediaId(), 768), left, top, width, height);
+                float imgH = Math.min(86.0F, h * 0.48F);
+                photo = image(c, ClientShopMediaApi.getSkiaThumbnail(detail.mediaId(), 768),
+                        left, top, width, imgH, ShopTheme.STAGE_CARD_R);
                 if (photo.getWidth() >= 36.0F && photo.getHeight() >= 16.0F) {
                     String zoom = tr("zoom");
-                    float tagW = Math.min(photo.getWidth() - 6.0F, Text.width(zoom, ShopTheme.regular(), V2.FS_XS) + 7.0F);
+                    float badgeH = 9.0F;
+                    float tagW = Math.min(photo.getWidth() - 6.0F,
+                            V2.width(zoom, V2.FS_XS, ShopTheme.medium()) + 8.0F);
                     float bx = photo.getRight() - tagW - 3.0F;
-                    float by = photo.getBottom() - 10.5F;
-                    Draw.fill(c, bx, by, tagW, 8.5F, 2.5F, 0xB80A0C12);
-                    Text.drawLine(c, zoom, ShopTheme.regular(), V2.FS_XS, 0xFFFFFFFF,
-                            bx, by + 4.25F, tagW, Text.Align.CENTER);
+                    float by = photo.getBottom() - badgeH - 3.0F;
+                    Draw.fill(c, bx, by, tagW, badgeH, badgeH * 0.5F, 0xB8080C16);
+                    V2.medium(c, zoom, V2.FS_XS, 0xFFFFFFFF, bx, by + badgeH * 0.5F, tagW, Text.Align.CENTER);
                 }
-                top += height + 4.0F;
+                top += imgH + ShopTheme.CTRL_GAP;
             }
             String vanilla = ItemNames.vanillaDisplay(source.context().stack());
-            Text.drawLine(c, Objects.requireNonNullElse(detail.displayName(), vanilla), ShopTheme.bold(),
+            V2.bold(c, Objects.requireNonNullElse(detail.displayName(), vanilla),
                     V2.FS_T, ShopTheme.text(), left, top + 5.0F, width, Text.Align.LEFT);
             if (detail.displayName() != null) {
-                text(c, vanilla, left, top + 14.5F, width, V2.FS_XS, ShopTheme.text3());
+                V2.text(c, vanilla, V2.FS_XS, ShopTheme.text3(), left, top + 14.0F, width, Text.Align.LEFT);
             }
-            bodyTop = top + (detail.displayName() != null ? 21.0F : 13.0F);
-            drawBody(c, left, width, Math.max(12.0F, y + h - 6.0F - bodyTop));
+            bodyTop = top + (detail.displayName() != null ? 20.5F : 12.5F);
+            drawBody(c, left, width, Math.max(12.0F, y + h - pad - bodyTop), mx, my);
         } finally {
             c.restoreToCount(panelSaved);
         }
-        Draw.stroke(c, x, y, w, h, 7.0F, 0.75F, ShopTheme.border());
     }
 
-    private void drawBody(Canvas c, float left, float width, float viewport) {
+    private void drawBody(Canvas c, float left, float width, float viewport, float mx, float my) {
         buttons.clear();
         float size = V2.FS_S, step = StyledText.lineHeight(size) + 1.5F;
         var lines = detail.description() == null ? List.<StyledText.Line>of()
                 : StyledText.wrap(StyledText.parse(detail.description(), ShopTheme.text2()), width - 4.0F, size, 4096);
-        scroll.setContent(lines.size() * step + detail.links().size() * 21.0F, viewport);
+        int linkCount = detail.links().size();
+        float linksH = linkCount > 0 ? linkCount * LINK_STEP - ShopTheme.CTRL_GAP : 0.0F;
+        float descH = lines.isEmpty() ? 0.0F : lines.size() * step + (linkCount > 0 ? 3.0F : 0.0F);
+        scroll.setContent(descH + linksH, viewport);
         scroll.update();
         float row = bodyTop - scroll.offset();
         c.save();
@@ -165,13 +191,18 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
             if (row + step >= bodyTop && row < bodyTop + viewport) StyledText.draw(c, line, left, row, size);
             row += step;
         }
+        if (!lines.isEmpty() && linkCount > 0) row += 3.0F;
+        int accent = ShopTheme.adaptiveAccent(ShopTheme.accent());
         for (var link : detail.links()) {
-            buttons.put(Rect.makeXYWH(left, row, width, 18.0F), link);
-            Draw.fill(c, left, row, width, 18.0F, 3.0F, ShopTheme.accentTint());
-            text(c, "▶ " + link.label(), left + 4.0F, row + 5.5F, width - 8.0F, V2.FS_S, ShopTheme.accent());
-            text(c, Ui.host(link.displayHost(), width - 8.0F, V2.FS_XS), left + 4.0F, row + 13.0F,
-                    width - 8.0F, V2.FS_XS, ShopTheme.text2());
-            row += 21.0F;
+            var rect = Rect.makeXYWH(left, row, width, LINK_H);
+            buttons.put(rect, link);
+            float hover = hit(rect, mx, my) ? 1.0F : 0.0F;
+            ShopTheme.stageCard(c, left, row, width, LINK_H, ShopTheme.STAGE_CARD_R, hover);
+            V2.semibold(c, "▶ " + link.label(), V2.FS_S, accent,
+                    left + 5.0F, row + 6.0F, width - 10.0F, Text.Align.LEFT);
+            V2.text(c, Ui.host(link.displayHost(), width - 10.0F, V2.FS_XS), V2.FS_XS, ShopTheme.text3(),
+                    left + 5.0F, row + 13.5F, width - 10.0F, Text.Align.LEFT);
+            row += LINK_STEP;
         }
         c.restore();
     }
@@ -199,7 +230,7 @@ public final class ShowcaseHoverOverlay implements ShopOverlay {
         if (!bridge.visible() || !over(mx,my)) return false;
         if (button != 0) return true;
         if (hit(photo,mx,my)) bridge.enlarge();
-        else if (my >= bodyTop && my < y+h-8) {
+        else if (my >= bodyTop && my < y + h - ShopTheme.STAGE_PAD) {
             for (var row : buttons.entrySet()) {
                 if (!hit(row.getKey(),mx,my)) continue;
                 String url = row.getValue().url();

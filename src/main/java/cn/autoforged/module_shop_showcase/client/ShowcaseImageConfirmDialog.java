@@ -2,6 +2,8 @@ package cn.autoforged.module_shop_showcase.client;
 
 import cn.autoforged.module_shop.api.client.ItemContextMenuApi.ActionContext;
 import cn.autoforged.module_shop.api.client.ShopTheme;
+import cn.autoforged.module_shop.client.ui.render.Text;
+import cn.autoforged.module_shop.client.ui.v2.V2;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.data.ShowcasePatch.Field;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload.Op;
@@ -31,9 +33,16 @@ final class ShowcaseImageConfirmDialog extends ShowcaseDialog {
         }
     }
 
+    @Override int dialogHeight() { return 204; }
+
     @Override void body(Canvas c) {
-        image(c,preview,x,y+52,w,88);
-        text(c,preview.getWidth()+" × "+preview.getHeight()+"   ·   "+bytes+" B",x,y+154,w,11,ShopTheme.text2());
+        float boxY = y + 49.0F;
+        float boxH = 96.0F;
+        float pad = ShopTheme.STAGE_PAD;
+        ShopTheme.stageCard(c, x, boxY, w, boxH, ShopTheme.STAGE_CARD_R, 0.0F);
+        image(c, preview, x + pad, boxY + pad, w - pad * 2.0F, boxH - pad * 2.0F, ShopTheme.STAGE_CARD_R);
+        V2.medium(c, preview.getWidth() + " × " + preview.getHeight() + "   ·   " + bytes + " B",
+                9.5F, ShopTheme.text2(), x, y + 157.0F, w, Text.Align.CENTER);
     }
     @Override String submitLabel() { return tr("upload"); }
     @Override void apply() {
