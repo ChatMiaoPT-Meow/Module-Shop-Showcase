@@ -4,6 +4,7 @@ import cn.autoforged.module_shop.api.client.ItemContextMenuApi.ActionContext;
 import cn.autoforged.module_shop.api.client.ShopTheme;
 import cn.autoforged.module_shop.client.ui.ItemNames;
 import cn.autoforged.module_shop.client.ui.render.*;
+import cn.autoforged.module_shop.client.ui.v2.V2;
 import cn.autoforged.module_shop.client.ui.widget.Motion;
 import cn.autoforged.module_shop.client.ui.widget.SkiaTextField;
 import cn.autoforged.module_shop_showcase.data.*;
@@ -19,6 +20,7 @@ import java.util.*;
 import static cn.autoforged.module_shop_showcase.client.Ui.*;
 
 abstract class ShowcaseDialog extends Screen {
+    static final float BTN_H = V2.CTRL;
     final ActionContext ctx;
     final List<String> batch;
     final long session = ShowcaseClientState.session;
@@ -29,10 +31,11 @@ abstract class ShowcaseDialog extends Screen {
     int x, y, w, h;
     private String count = "…";
     String error = "";
+    private double renderMx = -10000, renderMy = -10000;
     private final List<Hit> hits = new ArrayList<>();
     private final List<SkiaTextField> textFields = new ArrayList<>();
     private final Motion.Clock clock = new Motion.Clock();
-    private record Hit(int x, int y, int w, Runnable action) {}
+    private record Hit(float x, float y, float w, float h, Runnable action) {}
 
     ShowcaseDialog(String key, ActionContext ctx, List<ActionContext> items) {
         super(label(key));
@@ -43,7 +46,7 @@ abstract class ShowcaseDialog extends Screen {
         hasBlueprint = batch.isEmpty() && sharedKey != null && sharedKey.isValid();
     }
 
-    int dialogHeight() { return 204; }
+    int dialogHeight() { return 196; }
 
     @Override protected void init() {
         textFields.clear();
@@ -63,8 +66,9 @@ abstract class ShowcaseDialog extends Screen {
         var field = new SkiaTextField(this, font, limit)
                 .placeholder(hint)
                 .clearable(true)
-                .fontSize(10.0F);
-        field.bounds(x, y + top, w, 20.0F).visible(true);
+                .capsule(true)
+                .fontSize(9.0F);
+        field.bounds(x, y + top, w, V2.CTRL).visible(true);
         field.setValue(Objects.requireNonNullElse(value, ""));
         addWidget(field.editBox());
         textFields.add(field);
@@ -77,24 +81,41 @@ abstract class ShowcaseDialog extends Screen {
     abstract void apply();
     String submitLabel() { return tr("save"); }
 
-    void button(Canvas c, int left, int top, int width, String title, boolean active, Runnable action) {
-        if (active) {
-            Draw.fill(c, left, top, width, 20, 6, ShopTheme.accentTint());
-            Draw.stroke(c, left, top, width, 20, 6, 0.8F, Draw.alpha(ShopTheme.accent(), 0.55F));
-        } else {
-            Draw.fill(c, left, top, width, 20, 6, ShopTheme.grayButton());
-            Draw.stroke(c, left, top, width, 20, 6, 0.6F, ShopTheme.border());
-        }
-        Text.drawLine(c, title, ShopTheme.regular(), 10,
-                action == null && !active ? ShopTheme.text3() : active ? ShopTheme.accent() : ShopTheme.text(),
-                left, top + 10, width, Text.Align.CENTER);
-        if (action != null) hits.add(new Hit(left, top, width, action));
+    private boolean isHovered(float left, float top, float width, float height) {
+        return !busy && renderMx >= left && renderMx < left + width && renderMy >= top && renderMy < top + height;
     }
 
-    void primaryButton(Canvas c, int left, int top, int width, String title, Runnable action) {
-        ShopTheme.accentFill(c, left, top, width, 20, 6);
-        Text.drawLine(c, title, ShopTheme.bold(), 10, 0xFFFFFFFF, left, top + 10, width, Text.Align.CENTER);
-        if (action != null) hits.add(new Hit(left, top, width, action));
+    void button(Canvas c, float left, float top, float width, String title, boolean active, Runnable action) {
+        float r = BTN_H * 0.5F;
+        boolean hovered = action != null && isHovered(left, top, width, BTN_H);
+        if (active) {
+            int tint = Draw.alpha(ShopTheme.accent(), ShopTheme.dark() ? (hovered ? 0.30F : 0.24F) : (hovered ? 0.20F : 0.14F));
+            Draw.fill(c, left, top, width, BTN_H, r, tint);
+            Draw.stroke(c, left, top, width, BTN_H, r, 0.75F, Draw.alpha(ShopTheme.accent(), 0.55F));
+            V2.semibold(c, title, 9.0F, ShopTheme.adaptiveAccent(ShopTheme.accent()), left, top + r, width, Text.Align.CENTER);
+        } else if (action == null) {
+            Draw.fill(c, left, top, width, BTN_H, r, Draw.alpha(ShopTheme.grayButton(), 0.45F));
+            Draw.stroke(c, left, top, width, BTN_H, r, 0.6F, Draw.alpha(ShopTheme.borderDim(), 0.55F));
+            V2.text(c, title, 9.0F, ShopTheme.text3(), left, top + r, width, Text.Align.CENTER);
+        } else {
+            Draw.fill(c, left, top, width, BTN_H, r, hovered ? ShopTheme.grayButtonHover() : ShopTheme.grayButton());
+            Draw.stroke(c, left, top, width, BTN_H, r, 0.6F, ShopTheme.border());
+            V2.medium(c, title, 9.0F, ShopTheme.text(), left, top + r, width, Text.Align.CENTER);
+        }
+        if (action != null) hits.add(new Hit(left, top, width, BTN_H, action));
+    }
+
+    void primaryButton(Canvas c, float left, float top, float width, String title, Runnable action) {
+        float r = BTN_H * 0.5F;
+        boolean hovered = action != null && isHovered(left, top, width, BTN_H);
+        ShopTheme.accentFill(c, left, top, width, BTN_H, r);
+        if (hovered) {
+            Draw.fill(c, left, top, width, BTN_H, r, 0x1EFFFFFF);
+        } else if (busy) {
+            Draw.fill(c, left, top, width, BTN_H, r, 0x38080C16);
+        }
+        V2.semibold(c, title, 9.0F, 0xFFFFFFFF, left, top + r, width, Text.Align.CENTER);
+        if (action != null) hits.add(new Hit(left, top, width, BTN_H, action));
     }
 
     private void scope(boolean bp) {
@@ -111,44 +132,48 @@ abstract class ShowcaseDialog extends Screen {
             renderBackground(graphics);
         }
         float dt = clock.tick();
+        renderMx = mx;
+        renderMy = my;
         hits.clear();
         SkiaFrame.draw(graphics, c -> {
-            Draw.fill(c, 0, 0, width, height, 0, 0x6A080A12);
-            float px = x - 12, py = y - 10, pw = w + 24, ph = h + 20;
-            Draw.outerShadow(c, px, py, pw, ph, 10.0F, 16.0F, 4.0F, ShopTheme.shadow());
+            Draw.fill(c, 0, 0, width, height, 0, 0x7A080C16);
+            float px = x - 12.0F, py = y - 10.0F, pw = w + 24.0F, ph = h + 20.0F;
+            Draw.outerShadow(c, px, py, pw, ph, ShopTheme.CARD_R, 18.0F, 4.0F, ShopTheme.shadow());
+            ShopTheme.dialogPanel(c, px, py, pw, ph);
             int dlgSaved = c.save();
             try {
-                c.clipRRect(io.github.humbleui.types.RRect.makeXYWH(px, py, pw, ph, 10.0F),
+                c.clipRRect(io.github.humbleui.types.RRect.makeXYWH(px, py, pw, ph, ShopTheme.CARD_R),
                         io.github.humbleui.skija.ClipMode.INTERSECT, true);
-                Draw.fill(c, px, py, pw, ph, 10.0F, ShopTheme.sheet() | 0xFF000000);
-                ShopTheme.dialogPanel(c, px, py, pw, ph);
-                Text.drawLine(c, title.getString(), ShopTheme.bold(), 13, ShopTheme.text(), x, y + 8, w * 0.45F, Text.Align.LEFT);
+                V2.bold(c, title.getString(), 12.5F, ShopTheme.text(), x, y + 8.0F, w * 0.50F, Text.Align.LEFT);
                 String target = ItemNames.vanillaDisplay(ctx.stack());
                 if (!target.isBlank()) {
-                    Text.drawLine(c, target, ShopTheme.regular(), 9.5F, ShopTheme.text3(), x + w * 0.45F, y + 8.5F, w * 0.55F, Text.Align.RIGHT);
+                    V2.text(c, target, 9.0F, ShopTheme.text3(), x + w * 0.50F, y + 8.5F, w * 0.50F, Text.Align.RIGHT);
                 }
                 if (batch.isEmpty()) {
-                    int split = w / 3;
+                    float entryW = Math.round(w * 0.34F);
+                    float sharedX = x + entryW + ShopTheme.CTRL_GAP;
+                    float sharedW = w - entryW - ShopTheme.CTRL_GAP;
                     String sharedLabel = tr(isVariant ? "blueprint" : "same_item", count);
-                    button(c, x, y + 24, split - 3, (blueprint ? "○ " : "● ") + tr("entry"), !blueprint, () -> scope(false));
-                    button(c, x + split, y + 24, w - split, hasBlueprint ?
+                    button(c, x, y + 24.0F, entryW, (blueprint ? "○ " : "● ") + tr("entry"), !blueprint, () -> scope(false));
+                    button(c, sharedX, y + 24.0F, sharedW, hasBlueprint ?
                             (blueprint ? "● " : "○ ") + sharedLabel : tr("no_bp"),
                             blueprint, hasBlueprint ? () -> scope(true) : null);
                 } else {
-                    text(c, tr("selected", batch.size()), x, y + 34, w, 10, ShopTheme.text2());
+                    V2.medium(c, tr("selected", batch.size()), 9.5F, ShopTheme.text2(), x, y + 32.0F, w, Text.Align.LEFT);
                 }
                 body(c);
                 for (var field : textFields) field.render(c, mx, my, dt);
-                int btnY = y + h - 22;
+                float btnY = y + h - BTN_H;
                 if (!error.isEmpty()) {
-                    text(c, error, x, btnY - 12, w, 9.5F, ShopTheme.red());
+                    V2.medium(c, error, 9.0F, ShopTheme.adaptiveAccent(ShopTheme.red()), x, btnY - 10.0F, w, Text.Align.LEFT);
                 }
-                button(c, x, btnY, w / 3, tr("cancel"), false, this::onClose);
-                primaryButton(c, x + w / 3 + 6, btnY, w - w / 3 - 6, busy ? tr("uploading") : submitLabel(), this::apply);
+                float cancelW = Math.round(w * 0.32F);
+                button(c, x, btnY, cancelW, tr("cancel"), false, this::onClose);
+                primaryButton(c, x + cancelW + ShopTheme.CTRL_GAP, btnY, w - cancelW - ShopTheme.CTRL_GAP,
+                        busy ? tr("uploading") : submitLabel(), this::apply);
             } finally {
                 c.restoreToCount(dlgSaved);
             }
-            Draw.stroke(c, px, py, pw, ph, 10.0F, 0.85F, ShopTheme.border());
         });
         for (var widget : renderables) widget.render(graphics, mx, my, tick);
     }
@@ -162,7 +187,7 @@ abstract class ShowcaseDialog extends Screen {
             }
         }
         if (button == 0) for (var hit : hits) {
-            if (mx >= hit.x && mx < hit.x + hit.w && my >= hit.y && my < hit.y + 20) {
+            if (mx >= hit.x && mx < hit.x + hit.w && my >= hit.y && my < hit.y + hit.h) {
                 for (var field : textFields) field.blur();
                 try { hit.action.run(); }
                 catch (IllegalArgumentException ex) { error = tr("invalid"); }
