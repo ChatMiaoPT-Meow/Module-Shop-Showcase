@@ -15,16 +15,18 @@ final class ShowcaseDescDialog extends ShowcaseDialog {
 
     ShowcaseDescDialog(ActionContext ctx) { super("desc",ctx,List.of()); }
 
+    @Override int dialogHeight() { return 200; }
+
     @Override void fields() {
         String value = box == null ? current().description() : box.getValue();
-        box = addRenderableWidget(new MultiLineEditBox(font,x,y+55,w,88,label("desc"),title));
+        box = addRenderableWidget(new MultiLineEditBox(font, x, y + 49, w, 96, label("desc"), title));
         box.setCharacterLimit(2000);
-        box.setValue(Objects.requireNonNullElse(value,""));
+        box.setValue(Objects.requireNonNullElse(value, ""));
         setInitialFocus(box);
     }
-    @Override void changeScope() { box.setValue(Objects.requireNonNullElse(current().description(),"")); }
+    @Override void changeScope() { box.setValue(Objects.requireNonNullElse(current().description(), "")); }
     @Override void body(Canvas c) {
-        text(c,tr("desc_hint"),x,y+155,w,10,ShopTheme.text2());
+        text(c, tr("desc_hint"), x, y + 157, w, 9.0F, ShopTheme.text2());
     }
     @Override void apply() {
         String value = box.getValue().replaceAll("&(?=[0-9a-fk-orA-FK-OR])","§");

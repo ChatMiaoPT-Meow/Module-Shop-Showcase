@@ -67,6 +67,9 @@ tasks.named('test', Test).configure {
 
 tasks.named('jar', Jar).configure {
     archiveFileName = "Module-Shop-Showcase-${mod_version}-for-NeoForge-${minecraft_version}.jar"
+    from(rootProject.file('LICENSE')) {
+        into 'META-INF'
+    }
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
