@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "模块商店（Module Shop）功能附属：商品橱窗（Fabric 26.3）。支持管理员右键商品重命名、本地弹窗上传展示图、编辑富文本介绍与 HTTPS 视频外链，玩家悬停自动弹出液态玻璃图文详情窗与高清灯箱。",
+  "authors": [
+    "ChatMiaoPT-Meow"
+  ],
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "cn.autoforged.module_shop_showcase.Showcase"
+    ],
+    "client": [
+      "cn.autoforged.module_shop_showcase.client.ShowcaseClientState"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*",
+    "module_shop": ">=2.1.0"
+  },
+  "recommends": {
+    "atomlib": "${atomlib_version_range}"
+  }
+}

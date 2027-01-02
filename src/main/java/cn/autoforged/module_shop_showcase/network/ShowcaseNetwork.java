@@ -2,7 +2,6 @@ package cn.autoforged.module_shop_showcase.network;
 
 import cn.autoforged.module_shop.api.ModuleShopApi;
 import cn.autoforged.module_shop.api.identity.*;
-import cn.autoforged.module_shop_showcase.client.ShowcaseClientState;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.data.ShowcasePatch.Field;
 import cn.autoforged.module_shop_showcase.network.ShowcaseMutationPayload.*;
@@ -13,8 +12,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -33,20 +32,19 @@ public final class ShowcaseNetwork {
                 buf -> Objects.requireNonNull(JSON.fromJson(buf.readUtf(limit), type)));
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        var r = event.registrar("1");
-        r.playToClient(ShowcaseSyncPayload.TYPE, codec(ShowcaseSyncPayload.class, 300000),
-                (p,c) -> ShowcaseClientState.sync(p));
-        r.playToClient(ShowcaseCountResultPayload.TYPE, codec(ShowcaseCountResultPayload.class, 256),
-                (p,c) -> ShowcaseClientState.counted(p));
-        r.playToServer(ShowcaseMutationPayload.TYPE, codec(ShowcaseMutationPayload.class, 30000),
-                (p,c) -> mutate((ServerPlayer)c.player(), p));
-        r.playToServer(ShowcaseCountQueryPayload.TYPE, codec(ShowcaseCountQueryPayload.class, 8192), (p,c) -> {
-            var player = (ServerPlayer)c.player();
+    public static void registerCommon() {
+        PayloadTypeRegistry.clientboundPlay().register(ShowcaseSyncPayload.TYPE, codec(ShowcaseSyncPayload.class, 300000));
+        PayloadTypeRegistry.clientboundPlay().register(ShowcaseCountResultPayload.TYPE, codec(ShowcaseCountResultPayload.class, 256));
+        PayloadTypeRegistry.serverboundPlay().register(ShowcaseMutationPayload.TYPE, codec(ShowcaseMutationPayload.class, 30000));
+        PayloadTypeRegistry.serverboundPlay().register(ShowcaseCountQueryPayload.TYPE, codec(ShowcaseCountQueryPayload.class, 8192));
+        ServerPlayNetworking.registerGlobalReceiver(ShowcaseMutationPayload.TYPE,
+                (p, c) -> mutate(c.player(), p));
+        ServerPlayNetworking.registerGlobalReceiver(ShowcaseCountQueryPayload.TYPE, (p, c) -> {
+            var player = c.player();
             if (!ModuleShopApi.adminAuth().requireUnlockedAdmin(player)) return;
             try {
                 var key = BlueprintKey.parse(checkKey(p.blueprintKey(), true)).orElseThrow();
-                PacketDistributor.sendToPlayer(player, new ShowcaseCountResultPayload(p.request(),
+                ServerPlayNetworking.send(player, new ShowcaseCountResultPayload(p.request(),
                         countBlueprintMatches(player.level().getServer(), key)));
             } catch (RuntimeException invalid) { reject(player); }
         });
@@ -78,7 +76,13 @@ public final class ShowcaseNetwork {
     }
 
     public static void broadcast(ShowcaseSavedData data) {
-        send(data, PacketDistributor::sendToAllPlayers);
+        var server = ModuleShopApi.server();
+        if (server == null) return;
+        send(data, payload -> {
+            for (var player : server.getPlayerList().getPlayers()) {
+                ServerPlayNetworking.send(player, payload);
+            }
+        });
     }
 
     private static void reject(ServerPlayer player) {

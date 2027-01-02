@@ -2,30 +2,21 @@ package cn.autoforged.module_shop_showcase;
 
 import cn.autoforged.module_shop.api.ModuleShopApi;
 import cn.autoforged.module_shop.api.template.TemplateExtensionApi.TemplateExtension;
-import cn.autoforged.module_shop_showcase.client.ShowcaseClientState;
 import cn.autoforged.module_shop_showcase.data.ShowcaseSavedData;
 import cn.autoforged.module_shop_showcase.network.ShowcaseNetwork;
-import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
-@Mod(ShowcaseNetwork.ID)
-public final class Showcase {
-    public Showcase(IEventBus bus, Dist dist) {
-        bus.addListener(ShowcaseNetwork::register);
-        bus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(Showcase::templates));
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ShowcaseSavedData.get(e.getServer()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof ServerPlayer player)
-                ShowcaseNetwork.send(ShowcaseSavedData.get(player.level().getServer()), p -> PacketDistributor.sendToPlayer(player, p));
-        });
-        if (dist == Dist.CLIENT) ShowcaseClientState.install(bus);
+public final class Showcase implements ModInitializer {
+    @Override
+    public void onInitialize() {
+        ShowcaseNetwork.registerCommon();
+        templates();
+        ServerLifecycleEvents.SERVER_STARTED.register(ShowcaseSavedData::get);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                ShowcaseNetwork.send(ShowcaseSavedData.get(server), p -> ServerPlayNetworking.send(handler.player, p)));
     }
 
     private static ShowcaseSavedData current() {

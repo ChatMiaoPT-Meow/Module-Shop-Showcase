@@ -14,7 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
-import net.neoforged.fml.loading.FMLPaths;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,31 +34,36 @@ public final class ShowcaseSavedData extends SavedData {
     public Table table() { return new Table(entryPatches, blueprintPatches); }
     public long revision() { return revision; }
 
+    private static volatile MinecraftServer activeServer;
+
     private static final SavedDataType<ShowcaseSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath("module_shop_showcase", "module_shop_showcase"),
-            level -> new ShowcaseSavedData(),
-            level -> {
-                var regs = level == null ? null : level.registryAccess();
-                return CompoundTag.CODEC.flatXmap(tag -> {
-                    try {
-                        return DataResult.success(load(tag, regs));
-                    } catch (RuntimeException ex) {
-                        return DataResult.error(() -> "Invalid showcase data: " + ex);
-                    }
-                }, data -> {
-                    try {
-                        return DataResult.success(data.save(new CompoundTag(), regs));
-                    } catch (RuntimeException ex) {
-                        return DataResult.error(() -> "Cannot encode showcase data: " + ex);
-                    }
-                });
-            });
+            ShowcaseSavedData::new,
+            CompoundTag.CODEC.flatXmap(tag -> {
+                try {
+                    var srv = activeServer != null ? activeServer : ModuleShopApi.server();
+                    var regs = srv == null ? null : srv.registryAccess();
+                    return DataResult.success(load(tag, regs));
+                } catch (RuntimeException ex) {
+                    return DataResult.error(() -> "Invalid showcase data: " + ex);
+                }
+            }, data -> {
+                try {
+                    var srv = activeServer != null ? activeServer : ModuleShopApi.server();
+                    var regs = srv == null ? null : srv.registryAccess();
+                    return DataResult.success(data.save(new CompoundTag(), regs));
+                } catch (RuntimeException ex) {
+                    return DataResult.error(() -> "Cannot encode showcase data: " + ex);
+                }
+            }),
+            net.minecraft.util.datafix.DataFixTypes.LEVEL);
 
     public static ShowcaseSavedData get(MinecraftServer server) {
+        activeServer = server;
         var data = server.overworld().getDataStorage().computeIfAbsent(TYPE);
         if (!data.defaultsChecked) {
             data.defaultsChecked = true;
-            var file = FMLPaths.CONFIGDIR.get().resolve("module_shop_showcase/defaults.json");
+            var file = (FabricLoader.getInstance() != null ? FabricLoader.getInstance().getConfigDir() : java.nio.file.Path.of("config")).resolve("module_shop_showcase/defaults.json");
             if (Files.isRegularFile(file)) {
                 try {
                     data.importJson(JsonParser.parseString(Files.readString(file)).getAsJsonObject(), true, true);

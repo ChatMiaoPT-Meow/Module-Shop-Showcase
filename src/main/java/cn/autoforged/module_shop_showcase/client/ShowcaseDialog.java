@@ -16,7 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import java.util.*;
 
@@ -37,6 +37,7 @@ abstract class ShowcaseDialog extends Screen {
     private double renderMx = -10000, renderMy = -10000;
     private final List<Hit> hits = new ArrayList<>();
     private final List<SkiaTextField> textFields = new ArrayList<>();
+    private final List<net.minecraft.client.gui.components.Renderable> dialogRenderables = new ArrayList<>();
     private final Motion.Clock clock = new Motion.Clock();
     private record Hit(float x, float y, float w, float h, Runnable action) {}
 
@@ -53,6 +54,7 @@ abstract class ShowcaseDialog extends Screen {
 
     @Override protected void init() {
         textFields.clear();
+        dialogRenderables.clear();
         w = Math.min(340, width - 36);
         h = dialogHeight();
         x = (width - w) / 2;
@@ -76,6 +78,26 @@ abstract class ShowcaseDialog extends Screen {
         addWidget(field.editBox());
         textFields.add(field);
         return field;
+    }
+
+    @Override
+    protected <T extends net.minecraft.client.gui.components.events.GuiEventListener
+            & net.minecraft.client.gui.components.Renderable
+            & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidget(T widget) {
+        dialogRenderables.add(widget);
+        return super.addRenderableWidget(widget);
+    }
+
+    @Override
+    protected <T extends net.minecraft.client.gui.components.Renderable> T addRenderableOnly(T widget) {
+        dialogRenderables.add(widget);
+        return super.addRenderableOnly(widget);
+    }
+
+    @Override
+    protected void clearWidgets() {
+        dialogRenderables.clear();
+        super.clearWidgets();
     }
 
     void fields() {}
@@ -178,7 +200,7 @@ abstract class ShowcaseDialog extends Screen {
                 c.restoreToCount(dlgSaved);
             }
         });
-        for (var widget : renderables) widget.extractRenderState(graphics, mx, my, tick);
+        for (var widget : dialogRenderables) widget.extractRenderState(graphics, mx, my, tick);
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
@@ -242,7 +264,7 @@ abstract class ShowcaseDialog extends Screen {
             busy = false;
             return;
         }
-        ClientPacketDistributor.sendToServer(message);
+        ClientPlayNetworking.send(message);
         onClose();
     }
 

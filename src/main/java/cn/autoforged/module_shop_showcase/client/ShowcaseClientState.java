@@ -5,16 +5,15 @@ import cn.autoforged.module_shop.api.client.ItemPresentationApi.*;
 import cn.autoforged.module_shop.api.identity.*;
 import cn.autoforged.module_shop_showcase.data.*;
 import cn.autoforged.module_shop_showcase.network.*;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.common.NeoForge;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.util.*;
 import java.util.function.IntConsumer;
 
-public final class ShowcaseClientState implements ItemPresentationProvider {
+public final class ShowcaseClientState implements ClientModInitializer, ItemPresentationProvider {
     private static Map<String, ShowcasePatch> entries = Map.of(), blueprints = Map.of();
     private static final Map<String, ShowcasePatch> incoming = new HashMap<>(), incomingBp = new HashMap<>();
     private static long revision, request;
@@ -22,17 +21,18 @@ public final class ShowcaseClientState implements ItemPresentationProvider {
     private static IntConsumer countCallback;
     private static Runnable closeOverlay = () -> {};
 
-    public static void install(IEventBus bus) {
-        bus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() -> {
-            ItemPresentationApi.register(new ShowcaseClientState());
-            if (net.neoforged.fml.ModList.get().isLoaded("atomlib") && ShopTheme.atomLibAvailable()) {
-                ShowcaseContextMenuRegistrar.register();
-                var overlay = new ShowcaseHoverOverlay();
-                ShopOverlayApi.register(100, overlay);
-                closeOverlay = overlay::onScreenClosed;
-            }
-        }));
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> logout());
+    @Override
+    public void onInitializeClient() {
+        ClientPlayNetworking.registerGlobalReceiver(ShowcaseSyncPayload.TYPE, (p, c) -> sync(p));
+        ClientPlayNetworking.registerGlobalReceiver(ShowcaseCountResultPayload.TYPE, (p, c) -> counted(p));
+        ItemPresentationApi.register(new ShowcaseClientState());
+        if (FabricLoader.getInstance().isModLoaded("atomlib") && ShopTheme.atomLibAvailable()) {
+            ShowcaseContextMenuRegistrar.register();
+            var overlay = new ShowcaseHoverOverlay();
+            ShopOverlayApi.register(100, overlay);
+            closeOverlay = overlay::onScreenClosed;
+        }
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> logout());
     }
 
     public static void sync(ShowcaseSyncPayload p) {
@@ -60,7 +60,7 @@ public final class ShowcaseClientState implements ItemPresentationProvider {
 
     static void query(BlueprintKey key, IntConsumer callback) {
         countCallback = callback;
-        ClientPacketDistributor.sendToServer(new ShowcaseCountQueryPayload(++request, key.encode()));
+        ClientPlayNetworking.send(new ShowcaseCountQueryPayload(++request, key.encode()));
     }
 
     static void cancelQuery() { countCallback = null; }
